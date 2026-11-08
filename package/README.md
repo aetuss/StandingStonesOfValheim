@@ -110,3 +110,7 @@ Found a bug or have an idea? Open an issue on [GitHub](https://github.com/aetuss
 ## Made with AI
 
 aetuss decided what this mod does and how it should work, and tested it in game. The code, the icon, this description and the Turkish translation were written by Claude, an AI model by Anthropic (through Claude Code); aetuss checked the Turkish texts in game.
+
+## License
+
+MIT. See [LICENSE](https://github.com/aetuss/StandingStonesOfValheim/blob/main/LICENSE) on GitHub.
