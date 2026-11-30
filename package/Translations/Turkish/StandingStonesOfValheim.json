@@ -35,7 +35,7 @@
   "ssov_altar": "Rün sunağı",
   "ssov_altar_desc": "Bulduğun dikili taşları, her birini kendi diyarından bir adakla buraya bağla ve evde aralarından seç.",
   "ssov_altar_open": "Taş seç",
-  "ssov_altar_help": "Bulduğun bir taşı kendi diyarından bir adakla bağla. Bağlı bir taşı burada istediğin zaman seçebilirsin.",
+  "ssov_altar_help": "Bulduğun bir taşı kendi diyarından bir adakla bağla. Bağlı bir taşı buradan istediğin zaman seçebilirsin.",
   "ssov_altar_empty": "Henüz hiç dikili taş bulmadın.",
   "ssov_altar_offering": "Adak: {0}",
   "ssov_altar_chosen": "Seçtiğin taş",
@@ -208,7 +208,7 @@
   "ssov_mimir": "Mimir'in dikili taşı",
   "ssov_mimir_god": "Mimir",
   "ssov_mimir_lore": "Odin'in bir gözünü verip su içtiği\nkuyudan Mimir'in başı konuşur.\nKuyuya bak,\ntoprak önünde açılsın.",
-  "ssov_mimir_effect": "Günde bir kez gücünü kullan:\nharitanda çevrendeki {0} metrelik alan açılır.",
+  "ssov_mimir_effect": "Günde bir kez gücünü kullan:\nHaritanda çevrendeki {0} metrelik alan açılır.",
 
   "ssov_hermod": "Hermod'un dikili taşı",
   "ssov_hermod_god": "Hermod",

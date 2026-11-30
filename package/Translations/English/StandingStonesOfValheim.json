@@ -183,7 +183,7 @@
   "ssov_freyja": "Freyja's Stone",
   "ssov_freyja_god": "Freyja",
   "ssov_freyja_lore": "Lady of the slain,\nshe takes half of all who fall.\nOnce each day she rides beside you,\nand the fallen feed your strength.",
-  "ssov_freyja_effect": "Once a day, call on her blessing:\nfor {2} seconds you deal {0}% more damage, and each kill gives back {1}% of your health.",
+  "ssov_freyja_effect": "Once a day, call on her blessing:\nFor {2} seconds you deal {0}% more damage, and each kill gives back {1}% of your health.",
 
   "ssov_loki": "Loki's Stone",
   "ssov_loki_god": "Loki",
@@ -208,12 +208,12 @@
   "ssov_mimir": "Mimir's Stone",
   "ssov_mimir_god": "Mimir",
   "ssov_mimir_lore": "His head speaks from the well\nwhere Odin gave an eye to drink.\nLook into it,\nand the land lies open.",
-  "ssov_mimir_effect": "Once a day, call on him:\nyour map opens {0} m around you.",
+  "ssov_mimir_effect": "Once a day, call on him:\nYour map opens {0} m around you.",
 
   "ssov_hermod": "Hermod's Stone",
   "ssov_hermod_god": "Hermod",
   "ssov_hermod_lore": "The swift son of Odin\nrode nine nights to Hel's gate\nand did not tire.\nRun, and do not tire.",
-  "ssov_hermod_effect": "Once a day, call on him:\nfor {1} seconds running costs you no stamina, and you run {0}% faster.",
+  "ssov_hermod_effect": "Once a day, call on him:\nFor {1} seconds running costs you no stamina, and you run {0}% faster.",
 
   "ssov_sigyn": "Sigyn's Stone",
   "ssov_sigyn_god": "Sigyn",
