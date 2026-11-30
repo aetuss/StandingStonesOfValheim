@@ -329,6 +329,11 @@ namespace StandingStonesOfValheim
                 RectTransform rect = row.Info.GetComponent<RectTransform>();
                 rect.anchoredPosition = new Vector2(awake ? 10f : 100f, rect.anchoredPosition.y);
                 rect.sizeDelta = new Vector2(awake ? 300f : 500f, rect.sizeDelta.y);
+                // Slot 1 left of Slot 2; a lone Bind or Choose button stays at the right edge.
+                bool slots = two && awake && bound;
+                RectTransform rect1 = row.Button.GetComponent<RectTransform>(), rect2 = row.Button2.GetComponent<RectTransform>();
+                rect1.anchoredPosition = new Vector2(slots ? Width / 2f - 220f : Width / 2f - 80f, rect1.anchoredPosition.y);
+                rect2.anchoredPosition = new Vector2(Width / 2f - 80f, rect2.anchoredPosition.y);
                 row.Button.SetActive(button1);
                 row.Button2.SetActive(button2);
                 if (row.ButtonLabel != null) row.ButtonLabel.text = label1;
