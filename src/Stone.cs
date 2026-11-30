@@ -11,20 +11,26 @@ namespace StandingStonesOfValheim
 
     // A number in a stone's effect, editable in the config ("Stone - Tyr" / "SkillGain" ...). Effect texts
     // show them as {0}, {1}... in this order.
+    // What a number is to the player: something the stone gives (weaker in the second slot), its cost (always
+    // in full), or a setting such as a threshold (never changed).
+    enum ValueRole { Bonus, Cost, Fixed }
+
     class StoneValue
     {
         internal readonly string Name;
         internal readonly float Default;
         internal readonly float Max;
         internal readonly string Description;
+        internal readonly ValueRole Role;
         internal ConfigEntry<float> Entry;
 
-        internal StoneValue(string name, float value, float max, string description)
+        internal StoneValue(string name, float value, float max, string description, ValueRole role = ValueRole.Bonus)
         {
             Name = name;
             Default = value;
             Max = max;
             Description = description;
+            Role = role;
         }
     }
 
@@ -80,10 +86,22 @@ namespace StandingStonesOfValheim
             }
         }
 
+        // A number of the stone as it works for the local player: what it gives is weaker while the stone is in
+        // their second slot; costs and settings are as set.
         internal float V(int index)
         {
             StoneValue value = Values[index];
-            return value.Entry != null ? value.Entry.Value : value.Default;
+            float v = value.Entry != null ? value.Entry.Value : value.Default;
+            if (value.Role == ValueRole.Bonus && SecondSlot.IsIn(Player.m_localPlayer, Id)) v *= SecondSlot.Strength;
+            return v;
+        }
+
+        // A number for a text: whole if it is, else with one decimal (in the language's own way).
+        internal static string Num(float v)
+        {
+            if (Mathf.Abs(v - Mathf.Round(v)) < 0.05f) return Mathf.RoundToInt(v).ToString();
+            string text = v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+            return Localization.instance != null && Localization.instance.GetSelectedLanguage() == "Turkish" ? text.Replace('.', ',') : text;
         }
 
         // V as a fraction: 25 (%) -> 0.25.
@@ -96,7 +114,7 @@ namespace StandingStonesOfValheim
         internal string EffectText()
         {
             string[] args = new string[Values.Length];
-            for (int i = 0; i < Values.Length; i++) args[i] = Mathf.RoundToInt(V(i)).ToString();
+            for (int i = 0; i < Values.Length; i++) args[i] = Num(V(i));
             // Skadi without the frost resistance (FrostResistant = 0) has a text without it.
             string key = Id == "Skadi" && V(1) < 0.5f ? "ssov_skadi_effect_cold" : Key + "_effect";
             string text = Texts.Get(key, args);
@@ -166,7 +184,7 @@ namespace StandingStonesOfValheim
                 new[] { new StoneValue("RestedLonger", 50f, 300f, "How much longer Rested lasts, in percent.") }, Gift("Flint", 10, "DeerHide", 5)),
             new Stone("Frigg", StoneKind.Cost, Heightmap.Biome.Meadows, "ssov_land_meadows", Rune.Othala, null,
                 new[] { new StoneValue("FoodLonger", 50f, 300f, "How much longer food lasts, in percent."),
-                        new StoneValue("RunSlower", 10f, 90f, "The cost: how much slower you run, in percent.") }, Gift("Flint", 10, "DeerHide", 5)),
+                        new StoneValue("RunSlower", 10f, 90f, "The cost: how much slower you run, in percent.", ValueRole.Cost) }, Gift("Flint", 10, "DeerHide", 5)),
             // Black Forest
             new Stone("Freyr", StoneKind.Path, Heightmap.Biome.BlackForest, "ssov_land_blackforest", Rune.Ingwaz,
                 new[] { global::Skills.SkillType.WoodCutting, global::Skills.SkillType.Pickaxes, global::Skills.SkillType.Fishing, global::Skills.SkillType.Farming },
@@ -177,15 +195,15 @@ namespace StandingStonesOfValheim
             // Swamp
             new Stone("Hel", StoneKind.Cost, Heightmap.Biome.Swamp, "ssov_land_swamp", Rune.Hagalaz, null,
                 new[] { new StoneValue("LowHealthDamage", 40f, 300f, "How much more damage you deal while your health is low, in percent."),
-                        new StoneValue("LowHealthBelow", 30f, 90f, "Below how much of your health (in percent) the extra damage starts."),
-                        new StoneValue("MarkWeakness", 25f, 90f, "The cost: Hel's mark after you die with her stone takes this much (in percent) from your max health and stamina, until you take your things back from your grave or a day goes by.") },
+                        new StoneValue("LowHealthBelow", 30f, 90f, "Below how much of your health (in percent) the extra damage starts.", ValueRole.Fixed),
+                        new StoneValue("MarkWeakness", 25f, 90f, "The cost: Hel's mark after you die with her stone takes this much (in percent) from your max health and stamina, until you take your things back from your grave or a day goes by.", ValueRole.Cost) },
                 Gift("Iron", 10, "Guck", 5)),
             new Stone("Eir", StoneKind.Always, Heightmap.Biome.Swamp, "ssov_land_swamp", Rune.Berkano, null,
                 new[] { new StoneValue("HealthRegen", 50f, 300f, "How much faster your health comes back, in percent.") }, Gift("Iron", 10, "Guck", 5)),
             // Mountain
             new Stone("Skadi", StoneKind.Always, Heightmap.Biome.Mountain, "ssov_land_mountain", Rune.Isa, null,
                 new[] { new StoneValue("ColdLess", 50f, 100f, "How much of the cold's and freezing's penalties it takes away, in percent."),
-                        new StoneValue("FrostResistant", 1f, 1f, "1: you are resistant to frost damage (and the cold can't freeze you, only chill you, as with a frost resistance mead). 0: no.") },
+                        new StoneValue("FrostResistant", 1f, 1f, "1: you are resistant to frost damage (and the cold can't freeze you, only chill you, as with a frost resistance mead). 0: no.", ValueRole.Fixed) },
                 Gift("Silver", 10, "WolfPelt", 3)),
             new Stone("Heimdall", StoneKind.Always, Heightmap.Biome.Mountain, "ssov_land_mountain", Rune.Algiz, null,
                 new[] { new StoneValue("Range", 40f, 150f, "How far away (metres) an enemy coming for you shows on the minimap.") }, Gift("Silver", 10, "WolfPelt", 3)),
@@ -209,12 +227,12 @@ namespace StandingStonesOfValheim
             new Stone("Loki", StoneKind.Cost, Heightmap.Biome.AshLands, "ssov_land_ashlands", Rune.Kenaz, null,
                 new[] { new StoneValue("SneakAttack", 50f, 300f, "How much harder your sneak attacks hit, in percent."),
                         new StoneValue("Quieter", 50f, 100f, "How much quieter you are while sneaking, in percent."),
-                        new StoneValue("LessHealth", 20f, 90f, "The cost: how much less max health you have, in percent.") },
+                        new StoneValue("LessHealth", 20f, 90f, "The cost: how much less max health you have, in percent.", ValueRole.Cost) },
                 Gift("FlametalNew", 10, null, 0)), // the Ashlands' flametal ("Flametal" is the old Ancient Metal)
             // Deep North
             new Stone("Vidarr", StoneKind.Cost, Heightmap.Biome.DeepNorth, "ssov_land_deepnorth", Rune.Uruz, null,
                 new[] { new StoneValue("MeleeDamage", 20f, 300f, "How much more damage your melee attacks deal, in percent."),
-                        new StoneValue("WeakerBlock", 50f, 90f, "The cost: how much weaker your blocks are, in percent.") },
+                        new StoneValue("WeakerBlock", 50f, 90f, "The cost: how much weaker your blocks are, in percent.", ValueRole.Cost) },
                 Gift("FrostCore", 3, "Frostwood", 10)), // Frostcore, Timberwood
             // Any shore
             new Stone("Njord", StoneKind.Always, Shore, "ssov_land_coast", Rune.Laguz, null,

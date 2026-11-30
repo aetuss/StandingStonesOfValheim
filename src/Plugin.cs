@@ -18,12 +18,17 @@ namespace StandingStonesOfValheim
     {
         public const string Guid = "StandingStonesOfValheim";
         public const string ModName = "StandingStonesOfValheim";
-        public const string Version = "1.1.1";
+        public const string Version = "1.2.0";
 
         internal static ConfigEntry<int> CopiesPerStone;
         internal static ConfigEntry<float> StoneSpacing;
         internal static ConfigEntry<bool> PlaceInExistingWorlds;
         internal static ConfigEntry<KeyboardShortcut> DailyKey;
+        internal static ConfigEntry<bool> TrialsOn;
+        internal static ConfigEntry<bool> SecondSlotOn;
+        internal static ConfigEntry<int> SecondSlotBound;
+        internal static ConfigEntry<string> SecondSlotBoss;
+        internal static ConfigEntry<float> SecondSlotStrength;
         internal static ConfigEntry<bool> DebugLog;
 
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -43,6 +48,19 @@ namespace StandingStonesOfValheim
             PlaceInExistingWorlds = Config.Bind("1 - World generation", "PlaceInExistingWorlds", true,
                 new ConfigDescription("In a world made before this mod (or missing some stones), the server adds the missing stones once, after the world loads: one of each god's in land already explored (on open, fairly flat ground away from players' buildings and the game's own places), the rest in land nobody has been to yet. Then the world is marked, so it doesn't happen again. ssov_placestones (devcommands) runs it again by hand.",
                     null, Admin()));
+            TrialsOn = Config.Bind("3 - Trials and second slot", "Trials", true,
+                new ConfigDescription("A stone sleeps until you pass its god's trial (given the first time you touch it); only then can you choose it or bind it to the rune altar. Stones found before the trials came are awake. false: every found stone is awake.",
+                    null, Admin()));
+            SecondSlotOn = Config.Bind("3 - Trials and second slot", "SecondSlot", true,
+                new ConfigDescription("A second slot for a second stone (of another kind), opened by binding stones and beating a boss (below).", null, Admin()));
+            SecondSlotBound = Config.Bind("3 - Trials and second slot", "SecondSlotBoundStones", 8,
+                new ConfigDescription("How many stones must be bound to the rune altar to open the second slot.", new AcceptableValueRange<int>(0, 16), Admin()));
+            SecondSlotBoss = Config.Bind("3 - Trials and second slot", "SecondSlotBossKey", "defeated_bonemass",
+                new ConfigDescription("The world key of the boss that must be beaten to open the second slot (defeated_eikthyr, defeated_gdking, defeated_bonemass, defeated_dragon, defeated_goblinking, defeated_queen, defeated_fader). Empty: no boss needed.",
+                    null, Admin()));
+            SecondSlotStrength = Config.Bind("3 - Trials and second slot", "SecondSlotStrength", 50f,
+                new ConfigDescription("How much of its benefits (percent) the stone in the second slot gives. Its cost is always in full.",
+                    new AcceptableValueRange<float>(0f, 100f), Admin()));
             DailyKey = Config.Bind("2 - Keys", "DailyPowerKey", new KeyboardShortcut(KeyCode.H),
                 "The key that calls your stone's daily power (Freyja's blessing). Ignored while Alt is held, so Alt+H stays free for other mods.");
             DebugLog = Config.Bind("9 - Debug", "DebugLog", false,

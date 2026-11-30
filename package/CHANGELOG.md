@@ -1,3 +1,9 @@
+## 1.2.0
+
+- The gods' trials: the first touch of a stone gives you its god's trial (block 5 attacks for Tyr, a watch in the mountains at night for Heimdall, and so on). The stone sleeps until you pass it; stones you had already found are awake.
+- The second slot: bind 8 stones to your rune altar and beat Bonemass, and two stones of different kinds can guide you at once. The second one gives half of its benefits and its full cost. The altar has Slot 1 and Slot 2 buttons.
+- New config: `Trials`, `SecondSlot`, `SecondSlotBoundStones`, `SecondSlotBossKey`, `SecondSlotStrength`. New test command: `ssov_awakeall`.
+
 ## 1.1.1
 
 - Fixed: a daily power used in one world no longer stays "used" in another world, and Hel's mark no longer follows you into another world.

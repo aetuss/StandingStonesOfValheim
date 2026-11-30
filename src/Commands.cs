@@ -29,7 +29,11 @@ namespace StandingStonesOfValheim
                     if (player != null)
                     {
                         Stone active = StoneData.Active(player);
-                        args.Context.AddString("Chosen: " + (active != null ? active.Id : "none") + ". Found: " + Join(StoneData.Found(player)) + ". Bound to the altar: " + Join(StoneData.Bound(player)) + ".");
+                        Stone second = SecondSlot.Working(player);
+                        args.Context.AddString("Chosen: " + (active != null ? active.Id : "none") + (SecondSlot.Counts(player) ? ", second slot: " + (second != null ? second.Id : "none") : "") +
+                            ". Found: " + Join(StoneData.Found(player)) + ". Awake: " + (Trials.Enabled ? Join(StoneData.Awake(player)) : "all (trials off)") +
+                            ". Bound to the altar: " + Join(StoneData.Bound(player)) + ".");
+                        if (SecondSlot.Enabled) args.Context.AddString(Localization.instance.Localize(SecondSlot.StatusText(player)));
                     }
                     Vector3 from = player != null ? player.transform.position : Vector3.zero;
                     if (IsServer())
@@ -84,16 +88,31 @@ namespace StandingStonesOfValheim
                     if (Player.m_localPlayer == null) return;
                     StoneData.Reset(Player.m_localPlayer);
                     StoneEffects.Apply(Player.m_localPlayer);
-                    args.Context.AddString("Forgot every standing stone.");
+                    Trials.Reset();
+                    StandingStone.HoverChanged();
+                    args.Context.AddString("Forgot every standing stone (and the second slot, the trials, the daily powers and Hel's mark).");
                 }, true);
 
             new Terminal.ConsoleCommand("ssov_findall",
-                "- StandingStonesOfValheim: this character has found every standing stone (for testing)",
+                "- StandingStonesOfValheim: this character has found every standing stone; their trials are open (for testing)",
                 args =>
                 {
                     if (Player.m_localPlayer == null) return;
                     foreach (Stone stone in Stone.All) StoneData.AddFound(Player.m_localPlayer, stone.Id);
-                    args.Context.AddString("Found every standing stone.");
+                    Trials.Changed();
+                    StandingStone.HoverChanged();
+                    args.Context.AddString("Found every standing stone. ssov_awakeall passes their trials too.");
+                }, true);
+
+            new Terminal.ConsoleCommand("ssov_awakeall",
+                "- StandingStonesOfValheim: every stone this character has found is awake, its trial passed (for testing)",
+                args =>
+                {
+                    if (Player.m_localPlayer == null) return;
+                    foreach (string id in StoneData.Found(Player.m_localPlayer)) StoneData.AddAwake(Player.m_localPlayer, id);
+                    Trials.Reset();
+                    StandingStone.HoverChanged();
+                    args.Context.AddString("Every found stone is awake.");
                 }, true);
         }
 

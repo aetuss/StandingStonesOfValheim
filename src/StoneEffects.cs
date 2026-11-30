@@ -23,8 +23,9 @@ namespace StandingStonesOfValheim
             // into each other); the tooltip starts with the stone's full name and kind.
             string head = Texts.Get("ssov_tooltip_head", stone.NameToken, "$ssov_kind_" + stone.Kind.ToString().ToLowerInvariant());
             string daily = stone.DailyText(m_character as Player);
+            string slot = SecondSlot.IsIn(m_character as Player, stone.Id) ? "\n" + Texts.Get("ssov_slot2_note", Mathf.RoundToInt(SecondSlot.Strength * 100f).ToString()) : "";
             // Ends with a line break, like the game's own effect tooltips.
-            return head + "\n" + stone.EffectText() + (daily.Length > 0 ? "\n" + daily : "") + "\n";
+            return head + "\n" + stone.EffectText() + slot + (daily.Length > 0 ? "\n" + daily : "") + "\n";
         }
 
         // Path stones: their skills rise faster (added like the game's own skill bonuses).
@@ -131,11 +132,12 @@ namespace StandingStonesOfValheim
             if (player == null) return;
             SEMan seman = player.GetSEMan();
             Stone active = StoneData.Active(player);
+            Stone second = SecondSlot.Working(player);
             foreach (Stone stone in Stone.All)
             {
                 int hash;
                 if (!hashes.TryGetValue(stone.Id, out hash)) continue;
-                bool wanted = stone == active;
+                bool wanted = stone == active || stone == second;
                 bool has = seman.HaveStatusEffect(hash);
                 if (has && !wanted) seman.RemoveStatusEffect(hash, true);
                 else if (!has && wanted) seman.AddStatusEffect(hash, false, 0, 0f, 0);
@@ -173,6 +175,7 @@ namespace StandingStonesOfValheim
             static void Postfix(Player __instance)
             {
                 if (__instance != Player.m_localPlayer) return;
+                StoneData.AwakenOldFinds(__instance);
                 Apply(__instance);
                 HelMark.Refresh(__instance, true);
             }

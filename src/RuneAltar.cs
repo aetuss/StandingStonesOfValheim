@@ -217,12 +217,15 @@ namespace StandingStonesOfValheim
         {
             internal Stone Stone;
             internal Text Info;
-            internal GameObject Button;
+            internal GameObject Button;   // Bind, Choose, or "Slot 1"
             internal Text ButtonLabel;
+            internal GameObject Button2;  // "Slot 2" (once the second slot is open)
+            internal Text ButtonLabel2;
         }
 
         static readonly List<Row> rows = new List<Row>();
         static Text statusText;
+        static Text slotText;
 
         static void Build(Player player)
         {
@@ -233,27 +236,31 @@ namespace StandingStonesOfValheim
             List<Stone> found = new List<Stone>();
             foreach (Stone stone in Stone.All)
                 if (StoneData.HasFound(player, stone.Id)) found.Add(stone);
-            float height = 215f + Mathf.Max(1, found.Count) * RowHeight;
+            float top = SecondSlot.Enabled ? -152f : -130f;
+            float height = -top + 85f + Mathf.Max(1, found.Count) * RowHeight;
             Vector2 middle = new Vector2(0.5f, 0.5f);
             panel = gui.CreateWoodpanel(GUIManager.CustomGUIFront.transform, middle, middle, Vector2.zero, Width, height, false);
             rows.Clear();
 
             Text(Localization.instance.Localize(RuneAltar.Token), 0f, -38f, Width - 60f, 30, gui.AveriaSerifBold, TextAnchor.MiddleCenter, new Color(1f, 0.82f, 0.45f));
             Text(Texts.Get("ssov_altar_help"), 0f, -82f, Width - 80f, 16, gui.AveriaSerif, TextAnchor.MiddleCenter, Color.white);
+            slotText = SecondSlot.Enabled ? Text("", 0f, -108f, Width - 80f, 15, gui.AveriaSerif, TextAnchor.MiddleCenter, new Color(0.85f, 0.85f, 1f)) : null;
 
-            if (found.Count == 0) Text(Texts.Get("ssov_altar_empty"), 0f, -130f, Width - 80f, 18, gui.AveriaSerif, TextAnchor.MiddleCenter, Color.white);
+            if (found.Count == 0) Text(Texts.Get("ssov_altar_empty"), 0f, top, Width - 80f, 18, gui.AveriaSerif, TextAnchor.MiddleCenter, Color.white);
             for (int i = 0; i < found.Count; i++)
             {
                 Row row = new Row();
                 row.Stone = found[i];
-                float y = -130f - i * RowHeight;
+                float y = top - i * RowHeight;
                 Icon(row.Stone, -Width / 2f + 45f, y);
                 Text(Localization.instance.Localize(row.Stone.NameToken), -Width / 2f + 75f + 130f, y, 260f, 18, gui.AveriaSerifBold, TextAnchor.MiddleLeft,
                     Color.Lerp(row.Stone.Glow, Color.white, 0.55f));
-                row.Info = Text("", 120f, y, 400f, 15, gui.AveriaSerif, TextAnchor.MiddleLeft, Color.white);
+                row.Info = Text("", 10f, y, 300f, 15, gui.AveriaSerif, TextAnchor.MiddleLeft, Color.white);
                 Row target = row;
-                row.Button = Button("", Width / 2f - 90f, y, () => Clicked(target));
+                row.Button = Button("", Width / 2f - 80f, y, () => Clicked(target, 1));
                 row.ButtonLabel = row.Button.GetComponentInChildren<Text>();
+                row.Button2 = Button("", Width / 2f - 220f, y, () => Clicked(target, 2));
+                row.ButtonLabel2 = row.Button2.GetComponentInChildren<Text>();
                 rows.Add(row);
             }
             // The game's own messages would show behind this window, so they show here instead.
@@ -264,30 +271,70 @@ namespace StandingStonesOfValheim
             blocking = true;
         }
 
-        static void Clicked(Row row)
+        static void Clicked(Row row, int slot)
         {
             Player player = Player.m_localPlayer;
-            if (player == null || panel == null) return;
+            if (player == null || panel == null || !Trials.IsAwake(player, row.Stone)) return;
             if (StoneData.HasBound(player, row.Stone.Id))
             {
-                StandingStone.Choose(player, row.Stone);
-                Tell(Texts.Get("ssov_chosen", row.Stone.NameToken), Color.Lerp(row.Stone.Glow, Color.white, 0.55f));
+                string text;
+                bool done = SecondSlot.Put(player, row.Stone, slot, out text);
+                Tell(text, done ? Color.Lerp(row.Stone.Glow, Color.white, 0.55f) : new Color(1f, 0.55f, 0.45f));
+                if (done) StoneEvents.PlayChooseEffect(player);
             }
-            else Bind(player, row.Stone);
+            else
+            {
+                Bind(player, row.Stone);
+                SecondSlot.Check(player);
+            }
             Refresh(player);
         }
 
-        // Each row's offering or "chosen", and its button: Bind, Choose, or none for the chosen stone.
+        // Each row: a sleeping stone shows its trial; an awake one its offering (and Bind), a bound one where
+        // it's chosen and its buttons (Choose; Slot 1 / Slot 2 once the second slot is open).
         static void Refresh(Player player)
         {
-            Stone active = StoneData.Active(player);
+            Stone first = StoneData.Active(player);
+            bool two = SecondSlot.Counts(player);
+            Stone second = two ? StoneData.Active2(player) : null;
             foreach (Row row in rows)
             {
-                bool bound = StoneData.HasBound(player, row.Stone.Id);
-                row.Info.text = !bound ? Texts.Get("ssov_altar_offering", OfferingText(row.Stone)) : row.Stone == active ? Texts.Get("ssov_altar_chosen") : "";
-                row.Button.SetActive(!(bound && row.Stone == active));
-                if (row.ButtonLabel != null) row.ButtonLabel.text = Texts.Get(bound ? "ssov_altar_choose" : "ssov_altar_bind");
+                Stone stone = row.Stone;
+                bool awake = Trials.IsAwake(player, stone);
+                bool bound = StoneData.HasBound(player, stone.Id);
+                bool button1 = false, button2 = false;
+                string label1 = "", info;
+                if (!awake) info = Trials.Line(player, stone, true);
+                else if (!bound)
+                {
+                    info = Texts.Get("ssov_altar_offering", OfferingText(stone));
+                    button1 = true;
+                    label1 = Texts.Get("ssov_altar_bind");
+                }
+                else if (!two)
+                {
+                    info = stone == first ? Texts.Get("ssov_altar_chosen") : "";
+                    button1 = stone != first;
+                    label1 = Texts.Get("ssov_altar_choose");
+                }
+                else
+                {
+                    info = stone == first ? Texts.Get("ssov_altar_in_slot1") : stone == second ? Texts.Get("ssov_altar_in_slot2") : "";
+                    button1 = stone != first;
+                    button2 = stone != second && !(stone == first && second == null);
+                    label1 = Texts.Get("ssov_altar_slot1");
+                }
+                row.Info.text = info;
+                // A trial's text is long: it gets the row's whole middle when there's no button.
+                RectTransform rect = row.Info.GetComponent<RectTransform>();
+                rect.anchoredPosition = new Vector2(awake ? 10f : 100f, rect.anchoredPosition.y);
+                rect.sizeDelta = new Vector2(awake ? 300f : 500f, rect.sizeDelta.y);
+                row.Button.SetActive(button1);
+                row.Button2.SetActive(button2);
+                if (row.ButtonLabel != null) row.ButtonLabel.text = label1;
+                if (row.ButtonLabel2 != null) row.ButtonLabel2.text = Texts.Get("ssov_altar_slot2");
             }
+            if (slotText != null) slotText.text = SecondSlot.StatusText(player);
             if (statusText != null)
             {
                 statusText.text = status;
@@ -317,7 +364,7 @@ namespace StandingStonesOfValheim
         static GameObject Button(string text, float x, float y, UnityEngine.Events.UnityAction onClick)
         {
             Vector2 top = new Vector2(0.5f, 1f);
-            GameObject go = GUIManager.Instance.CreateButton(text, panel.transform, top, top, new Vector2(x, y), 140f, 34f);
+            GameObject go = GUIManager.Instance.CreateButton(text, panel.transform, top, top, new Vector2(x, y), 130f, 34f);
             Button button = go.GetComponent<Button>();
             // A clicked button would stay "selected" and lit; let go of it.
             button.onClick.AddListener(() => { if (UnityEngine.EventSystems.EventSystem.current != null) UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null); });

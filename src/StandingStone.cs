@@ -17,13 +17,31 @@ namespace StandingStonesOfValheim
             return stone != null ? Localization.instance.Localize(stone.NameToken) : "";
         }
 
+        // Asked every frame while the player looks at the stone: worked out twice a second.
+        static string hoverText;
+        static string hoverFor;
+        static float hoverUntil;
+
         public string GetHoverText()
+        {
+            if (hoverFor == m_stoneId && Time.time < hoverUntil) return hoverText;
+            hoverFor = m_stoneId;
+            hoverUntil = Time.time + 0.5f;
+            hoverText = MakeHoverText();
+            return hoverText;
+        }
+
+        // After a choice or a trial, the next look shows it at once.
+        internal static void HoverChanged() { hoverUntil = 0f; }
+
+        string MakeHoverText()
         {
             Stone stone = Stone;
             Player player = Player.m_localPlayer;
             if (stone == null || player == null) return "";
             string text = stone.NameToken + "\n[<color=yellow><b>$KEY_Use</b></color>] $ssov_read";
             if (StoneData.IsActive(player, stone.Id)) text += "\n<color=#9fd49f>$ssov_is_chosen</color>";
+            else if (StoneData.HasFound(player, stone.Id) && !Trials.IsAwake(player, stone)) text += "\n<color=#b0b0b0>$ssov_asleep_hover</color>";
             else text += "\n[<color=yellow><b>" + (ZInput.IsGamepadActive() ? "$KEY_AltKeys + $KEY_Use" : "$KEY_AltPlace + $KEY_Use") + "</b></color>] $ssov_choose";
             return Localization.instance.Localize(text);
         }
@@ -34,10 +52,15 @@ namespace StandingStonesOfValheim
             Player player = user as Player;
             Stone stone = Stone;
             if (player == null || player != Player.m_localPlayer || stone == null) return false;
+            HoverChanged();
             bool first = StoneData.AddFound(player, stone.Id);
             if (alt) Choose(player, stone);
-            else Read(stone);
-            if (first) StoneEvents.FoundFirstTime(player, stone, transform.position);
+            else Read(player, stone);
+            if (first)
+            {
+                StoneEvents.FoundFirstTime(player, stone, transform.position);
+                Trials.Give(player, stone);
+            }
             // Each reading (and the first touch) asks the server where the next unfound stone lies.
             if (first || !alt) Hints.Ask(stone, transform.position);
             return true;
@@ -53,26 +76,29 @@ namespace StandingStonesOfValheim
             return 0f;
         }
 
-        // Like reading a runestone: the god's lore, then what the stone does.
-        static void Read(Stone stone)
+        // Like reading a runestone: the god's lore, then what the stone does, and its trial while it sleeps.
+        static void Read(Player player, Stone stone)
         {
             string kind = Texts.Get("ssov_kind_" + stone.Kind.ToString().ToLowerInvariant());
             string color = ColorUtility.ToHtmlStringRGB(Color.Lerp(stone.Glow, Color.white, 0.25f));
             string text = Texts.Get(stone.Key + "_lore") + "\n\n<color=#" + color + ">" + kind + "</color>\n" + stone.EffectText();
+            if (!Trials.IsAwake(player, stone))
+                text += "\n\n<color=#e0c080>" + Trials.Line(player, stone) + "</color>\n" + Texts.Get("ssov_trial_help");
             TextViewer.instance.ShowText(TextViewer.Style.Rune, Localization.instance.Localize(stone.NameToken), text, true);
         }
 
+        // At the stone (Shift+E): see SecondSlot.SlotFor for which slot it goes into.
         internal static void Choose(Player player, Stone stone)
         {
-            if (StoneData.IsActive(player, stone.Id))
+            if (!Trials.IsAwake(player, stone))
             {
-                player.Message(MessageHud.MessageType.Center, Texts.Get("ssov_already_chosen", stone.NameToken), 0, null);
+                player.Message(MessageHud.MessageType.Center, Texts.Get("ssov_asleep", Trials.Text(stone)), 0, null);
                 return;
             }
-            StoneData.SetActive(player, stone);
-            StoneEffects.Apply(player);
-            player.Message(MessageHud.MessageType.Center, Texts.Get("ssov_chosen", stone.NameToken), 0, Runes.Icon(stone));
-            StoneEvents.PlayChooseEffect(player);
+            string text;
+            bool done = SecondSlot.Put(player, stone, SecondSlot.SlotFor(player, stone), out text);
+            player.Message(MessageHud.MessageType.Center, text, 0, done ? Runes.Icon(stone) : null);
+            if (done) StoneEvents.PlayChooseEffect(player);
         }
     }
 

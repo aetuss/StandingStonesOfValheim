@@ -10,10 +10,10 @@ Requires [Jötunn](https://thunderstore.io/c/valheim/p/ValheimModding/Jotunn/) (
 
 Sixteen standing stones, one for each of sixteen gods, stand in the wilds of every new world. Each is a tall rune stone with the god's rune glowing on it, a ring of small stones around it and a few things that belong to the god, with a faint light at night. A world has two or three of each god's stone, in the land that fits it, so the stones come in the order you explore: the Meadows' stones on your first days, the Deep North's at the very end.
 
-- **Read a stone** (E): the god's lore, the kind of stone, and what it does. The first touch marks it as found.
-- **Choose it** (Shift+E): it guides you from now on. Only one stone guides you at a time; choosing another is free, and you can change as often as you like. The chosen stone shows as a rune icon with your other effects; its tooltip (or the compendium's active effects) says what it does.
+- **Read a stone** (E): the god's lore, the kind of stone, and what it does. The first touch marks it as found and gives you the god's **trial** (below): the stone sleeps until you pass it.
+- **Choose it** (Shift+E): once it's awake, it guides you from now on. One stone guides you at a time (two, once you open the **second slot**, below); choosing another is free, and you can change as often as you like. The chosen stone shows as a rune icon with your other effects; its tooltip (or the compendium's active effects) says what it does.
 - **Hints:** after you read a stone, its runes point towards the nearest stone of a god you haven't found yet, in the same land if there's one left there (a direction and a rough distance, no map pin).
-- **Rune altar:** once you've found a stone, you can build a rune altar at home (Hammer, Misc: 20 stone, 10 wood). Bind each stone you've found to it once, with an offering from that stone's land, and then choose any bound stone at the altar instead of travelling back to it.
+- **Rune altar:** once you've found a stone, you can build a rune altar at home (Hammer, Misc: 20 stone, 10 wood). Bind each stone you've woken to it once, with an offering from that stone's land, and then choose any bound stone at the altar instead of travelling back to it.
 
 What you've found, bound and chosen belongs to your character, like your skills, and goes with you to other worlds.
 
@@ -48,6 +48,41 @@ The colour of a stone's runes tells its kind: **blue** path stones make a group 
 
 Every number above can be changed in the config (see below).
 
+## The gods' trials
+
+The first time you touch a stone, its god gives you a trial. Until you pass it the stone sleeps: you can read it, but not choose it or bind it to your altar. The trials of all the stones you've found count at the same time, wherever you are; a message shows how far along you are, and reading the stone (or the altar) shows it too. Stones you found before version 1.2.0 are already awake.
+
+| Stone | Trial |
+|---|---|
+| Tyr | block 5 attacks with a shield or a weapon |
+| Bragi | become Rested with a comfort of 5 or more |
+| Frigg | have 3 different foods in you at once |
+| Freyr | fell 10 trees |
+| Ullr | kill a creature with a bow or crossbow from 30 m away or more |
+| Hel | kill an enemy while your health is below 30% |
+| Eir | get poisoned and live until the poison wears off |
+| Skadi | hold out for 60 seconds while Freezing |
+| Heimdall | keep watch in the mountains at night for 60 seconds |
+| Thor | walk 100 m while over-encumbered |
+| Baldr | kill 3 enemies in a row without getting hurt |
+| Odin | kill 5 enemies with magic |
+| Freyja | kill 3 enemies within 60 seconds |
+| Loki | land a backstab on an enemy that hasn't noticed you |
+| Víðarr | kill 5 enemies in melee with no shield in hand |
+| Njord | sail 1000 m on a ship you steer |
+
+Trials can be turned off in the config (`Trials`); then every stone you find is awake at once.
+
+## The second slot
+
+Bind 8 stones to your rune altar and beat Bonemass, and a second slot opens: two stones guide you at the same time. It's your character's from then on, in every world. The altar shows how far you are from it.
+
+- The two stones must be of **different kinds** (one path stone, one blessing stone, one bargain stone, one power stone: any two of these).
+- The stone in the second slot gives **half** of its benefits; its cost is in full. Its tooltip says so, and its numbers there are the halved ones.
+- **At a stone** (Shift+E), the stone takes the place of your chosen stone of the same kind; otherwise it goes into an empty slot, or into the first slot. **At the altar**, each bound stone has a Slot 1 and a Slot 2 button.
+
+The number of stones, the boss and the second slot's strength can be changed in the config.
+
 ## The rune altar's offerings
 
 | Stone's land | Offering to bind it |
@@ -79,6 +114,8 @@ Stones stand on fairly flat, open ground: trees and rocks keep clear of them, an
 - `PlaceInExistingWorlds` (default on): add the missing stones to a world made before the mod (see above).
 - `StoneSpacing` (default 400): the least distance in metres between any two stones.
 - `DailyPowerKey` (default H): the key that calls a power stone's power.
+- `Trials` (default on): stones sleep until you pass their god's trial.
+- `SecondSlot` (default on), `SecondSlotBoundStones` (default 8), `SecondSlotBossKey` (default `defeated_bonemass`, empty for no boss), `SecondSlotStrength` (default 50%): the second slot.
 - `Stone - <god>`: every number of every stone (skill gain, bonuses, costs, durations).
 - `DebugLog`: writes how the stones were built and what happens with them to the BepInEx log.
 
@@ -91,7 +128,7 @@ The server's settings (everything except the key and `DebugLog`) are sent to eve
 - `ssov_placestones` (needs `devcommands`; single player, the host or a server admin): adds the stones this world is missing now, the same way as on its first start with the mod (for example after raising `CopiesPerStone`).
 
 On a dedicated server these ask the server, which only answers players on its admin list.
-- `ssov_findall` / `ssov_reset` (need `devcommands`, for testing): your character finds every stone / forgets every stone.
+- `ssov_findall` / `ssov_awakeall` / `ssov_reset` (need `devcommands`, for testing): your character finds every stone (their trials open) / passes the trials of every stone found / forgets every stone, trial and slot.
 
 ## Translations
 

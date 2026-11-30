@@ -12,6 +12,7 @@ namespace StandingStonesOfValheim
             Heimdall.Tick();
             DailyPower.Tick();
             EffectKeeper.Tick();
+            Trials.Tick();
             AltarPanel.Tick();
             ExistingWorlds.Tick();
         }
@@ -147,9 +148,10 @@ namespace StandingStonesOfValheim
             if (Time.time < next) return;
             next = Time.time + 2f;
             if (player.IsDead() || !StoneEffects.Ready) return;
-            Stone active = StoneData.Active(player);
-            if (active != null && !StoneEffects.LocalHas(active.Id) && StoneEffects.PutBack(player, active))
-                Plugin.Debug("The " + active.Id + " stone's effect was gone; put back");
+            SecondSlot.Check(player);
+            foreach (Stone active in new[] { StoneData.Active(player), SecondSlot.Working(player) })
+                if (active != null && !StoneEffects.LocalHas(active.Id) && StoneEffects.PutBack(player, active))
+                    Plugin.Debug("The " + active.Id + " stone's effect was gone; put back");
             HelMark.Refresh(player, false);
         }
     }

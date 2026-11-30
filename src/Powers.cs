@@ -14,7 +14,6 @@ namespace StandingStonesOfValheim
         internal const string Baldr = "Baldr";
         internal const string BaldrWardName = "SSoV_SE_BaldrWard";
         internal const string BlessingName = "SSoV_SE_FreyjaBlessing";
-        internal const string KillRpc = "SSoV_Kill";
 
         internal static int BaldrWardHash { get { return BaldrWardName.GetStableHashCode(); } }
         internal static int BlessingHash { get { return BlessingName.GetStableHashCode(); } }
@@ -135,7 +134,7 @@ namespace StandingStonesOfValheim
         }
 
         // Baldr: once a day, a killing blow leaves you standing; then nothing hurts you for a moment.
-        // Also, a creature killed by a player tells that player (for Freyja's healing).
+        // Also, a creature killed by a player tells that player (for Freyja's healing and the trials).
         [HarmonyPatch(typeof(Character), "ApplyDamage")]
         static class DamagePatch
         {
@@ -152,7 +151,14 @@ namespace StandingStonesOfValheim
             {
                 // Your own tamed animals don't count for Freyja's healing.
                 if (!__state || hit == null || __instance is Player || __instance.IsTamed() || __instance.GetHealth() > 0f) return;
-                KilledBy(hit.GetAttacker() as Player);
+                Character attacker = hit.GetAttacker();
+                Player killer = attacker as Player;
+                Skills.SkillType skill = hit.m_skill;
+                // Finished by burning or poison (no attacker): the player who hit it last.
+                if (attacker == null) killer = Trials.LastHitter(__instance, out skill);
+                if (killer == null) return;
+                // What the trials need to know of the kill, worked out here (where the creature is).
+                TrialEvents.Send(killer, TrialEvents.Kill, (int)skill, Vector3.Distance(killer.transform.position, __instance.transform.position));
             }
         }
 
@@ -175,8 +181,9 @@ namespace StandingStonesOfValheim
         // Freyja: the daily power key calls her blessing.
         internal static void CallDaily(Player player)
         {
-            Stone active = StoneData.Active(player);
-            if (active == null || active.Id != Freyja || !StoneEffects.LocalHas(Freyja))
+            // Freyja in either slot.
+            Stone active = Stone.Find(Freyja);
+            if (!StoneEffects.LocalHas(Freyja))
             {
                 player.Message(MessageHud.MessageType.Center, "$ssov_no_power", 0, null);
                 return;
@@ -193,15 +200,7 @@ namespace StandingStonesOfValheim
             StoneEvents.PlayChooseEffect(player);
         }
 
-        // The creature's owner may be another player's game: the killer is told over the network.
-        static void KilledBy(Player killer)
-        {
-            if (killer == null) return;
-            if (killer == Player.m_localPlayer) HealIfBlessed();
-            else if (ZRoutedRpc.instance != null) ZRoutedRpc.instance.InvokeRoutedRPC(killer.GetOwner(), KillRpc);
-        }
-
-        static void HealIfBlessed()
+        internal static void HealIfBlessed()
         {
             Player player = Player.m_localPlayer;
             if (player == null || !player.GetSEMan().HaveStatusEffect(BlessingHash)) return;
@@ -213,7 +212,7 @@ namespace StandingStonesOfValheim
         {
             static void Postfix()
             {
-                ZRoutedRpc.instance.Register(KillRpc, sender => HealIfBlessed());
+                TrialEvents.RegisterRpcs();
                 Hints.RegisterRpcs();
                 Commands.RegisterRpcs();
             }
@@ -288,7 +287,7 @@ namespace StandingStonesOfValheim
         public override string GetTooltipString()
         {
             Stone freyja = Stone.Find(Powers.Freyja);
-            return Texts.Get("ssov_freyja_blessing_tooltip", Mathf.RoundToInt(freyja.V(0)).ToString(), Mathf.RoundToInt(freyja.V(1)).ToString());
+            return Texts.Get("ssov_freyja_blessing_tooltip", Stone.Num(freyja.V(0)), Stone.Num(freyja.V(1)));
         }
 
         public override void ModifyAttack(Skills.SkillType skill, ref HitData hitData)

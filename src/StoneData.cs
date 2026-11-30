@@ -12,6 +12,11 @@ namespace StandingStonesOfValheim
         const string BoundKey = "SSoV_Bound";
         const string MarkKey = "SSoV_HelMarkUntil";
         const string DailyPrefix = "SSoV_Daily_";
+        const string Active2Key = "SSoV_Active2";
+        const string Slot2Key = "SSoV_Slot2";         // "1": the second slot is open for this character
+        const string AwakeKey = "SSoV_Awake";         // stones whose trial this character has passed
+        const string TrialPrefix = "SSoV_Trial_";     // a trial's progress
+        const string TrialsSinceKey = "SSoV_Trials";  // "1": stones found before the trials came are awake
 
         static string Get(Player player, string key)
         {
@@ -31,7 +36,19 @@ namespace StandingStonesOfValheim
             return Stone.Find(Get(player, ActiveKey));
         }
 
+        // The stone in the second slot (kept even while the slot is turned off; SecondSlot decides if it counts).
+        internal static Stone Active2(Player player)
+        {
+            return Stone.Find(Get(player, Active2Key));
+        }
+
+        // Chosen in either slot (the second one only while it's open and counts).
         internal static bool IsActive(Player player, string id)
+        {
+            return Get(player, ActiveKey) == id || (Get(player, Active2Key) == id && SecondSlot.Counts(player));
+        }
+
+        internal static bool IsActive1(Player player, string id)
         {
             return Get(player, ActiveKey) == id;
         }
@@ -39,6 +56,46 @@ namespace StandingStonesOfValheim
         internal static void SetActive(Player player, Stone stone)
         {
             Set(player, ActiveKey, stone != null ? stone.Id : "");
+        }
+
+        internal static void SetActive2(Player player, Stone stone)
+        {
+            Set(player, Active2Key, stone != null ? stone.Id : "");
+        }
+
+        internal static bool Slot2Open(Player player) { return Get(player, Slot2Key) == "1"; }
+        internal static void OpenSlot2(Player player) { Set(player, Slot2Key, "1"); }
+
+        // ---- trials ----
+
+        internal static List<string> Awake(Player player) { return List(player, AwakeKey); }
+        internal static bool IsAwake(Player player, string id) { return Awake(player).Contains(id); }
+
+        internal static void AddAwake(Player player, string id)
+        {
+            List<string> ids = Awake(player);
+            if (!ids.Contains(id)) ids.Add(id);
+            Set(player, AwakeKey, string.Join(",", ids.ToArray()));
+            Set(player, TrialPrefix + id, "");
+        }
+
+        internal static float TrialProgress(Player player, string id)
+        {
+            float value;
+            return float.TryParse(Get(player, TrialPrefix + id), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out value) ? value : 0f;
+        }
+
+        internal static void SetTrialProgress(Player player, string id, float value)
+        {
+            Set(player, TrialPrefix + id, value > 0f ? value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "");
+        }
+
+        // The trials came with 1.2.0: a character's stones found before that are awake, once.
+        internal static void AwakenOldFinds(Player player)
+        {
+            if (Get(player, TrialsSinceKey) == "1") return;
+            foreach (string id in Found(player)) AddAwake(player, id);
+            Set(player, TrialsSinceKey, "1");
         }
 
         static List<string> List(Player player, string key)
@@ -137,6 +194,7 @@ namespace StandingStonesOfValheim
             foreach (string key in player.m_customData.Keys)
                 if (key.StartsWith("SSoV_", System.StringComparison.Ordinal)) keys.Add(key);
             foreach (string key in keys) player.m_customData.Remove(key);
+            Set(player, TrialsSinceKey, "1"); // a fresh start: stones found from now on have their trials
         }
     }
 }
