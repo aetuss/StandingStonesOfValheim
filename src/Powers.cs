@@ -369,7 +369,7 @@ namespace StandingStonesOfValheim
 
         public override string GetTooltipString()
         {
-            return Texts.Get("ssov_hermod_gift_tooltip", Stone.Num(BonusNow()));
+            return Stone.KeepTogether(Texts.Get("ssov_hermod_gift_tooltip", Stone.Num(BonusNow())));
         }
 
         // Running costs nothing: after every effect has had its say (others may add to the cost after this one).
@@ -401,7 +401,7 @@ namespace StandingStonesOfValheim
 
         public override string GetTooltipString()
         {
-            return Texts.Get("ssov_freyja_blessing_tooltip", Stone.Num(DamageNow()), Stone.Num(HealNow()));
+            return Stone.KeepTogether(Texts.Get("ssov_freyja_blessing_tooltip", Stone.Num(DamageNow()), Stone.Num(HealNow())));
         }
 
         public override void ModifyAttack(Skills.SkillType skill, ref HitData hitData)

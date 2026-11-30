@@ -22,10 +22,16 @@ namespace StandingStonesOfValheim
             // The icon's name is only the god's (the game puts the names side by side and long ones run
             // into each other); the tooltip starts with the stone's full name and kind.
             string head = Texts.Get("ssov_tooltip_head", stone.NameToken, "$ssov_kind_" + stone.Kind.ToString().ToLowerInvariant());
+            // What it does, then (a little apart, softer) the key, the second slot and today's power.
+            List<string> notes = new List<string>();
+            if (Powers.IsCalled(stone.Id)) notes.Add(Texts.Get("ssov_daily_key", DailyPower.KeyText()));
+            if (SecondSlot.IsIn(m_character as Player, stone.Id)) notes.Add(Texts.Get("ssov_slot2_note", Mathf.RoundToInt(SecondSlot.Strength * 100f).ToString()));
             string daily = stone.DailyText(m_character as Player);
-            string slot = SecondSlot.IsIn(m_character as Player, stone.Id) ? "\n" + Texts.Get("ssov_slot2_note", Mathf.RoundToInt(SecondSlot.Strength * 100f).ToString()) : "";
+            if (daily.Length > 0) notes.Add(daily);
+            string text = head + Texts.Gap + stone.EffectText(false);
+            if (notes.Count > 0) text += Texts.Gap + "<color=#c8c0ae>" + string.Join("\n", notes.ToArray()) + "</color>";
             // Ends with a line break, like the game's own effect tooltips.
-            return head + "\n" + stone.EffectText() + slot + (daily.Length > 0 ? "\n" + daily : "") + "\n";
+            return text + "\n";
         }
 
         // Path stones: their skills rise faster (added like the game's own skill bonuses).

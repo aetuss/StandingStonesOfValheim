@@ -53,6 +53,10 @@ namespace StandingStonesOfValheim
             Plugin.Debug("Loaded " + built + " built-in and " + files + " translation files");
         }
 
+        // A small gap between parts of a text in the compendium (half a line, not a whole empty one).
+        internal const string SmallLine = "<size=45%> </size>\n"; // after a line that has ended
+        internal const string Gap = "\n" + SmallLine;                    // after a line still going
+
         // The translated text of one of this mod's keys, with {0}, {1}... replaced by args (each translated too,
         // so an arg can be a $token such as an item name).
         internal static string Get(string key, params string[] args)

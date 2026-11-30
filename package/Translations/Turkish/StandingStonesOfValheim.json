@@ -6,7 +6,7 @@
   "ssov_is_chosen": "Seçtiğin taş",
   "ssov_daily_key": "Gücü kullanmak için \"{0}\" tuşuna bas.",
   "ssov_daily_ready": "Gücün hazır.",
-  "ssov_daily_used": "Güç kullanıldı. Yarın tekrar yenilenir.",
+  "ssov_daily_used": "Güç kullanıldı. Yarın tekrar kullanabilirsin.",
   "ssov_no_power": "Seçtiğin taşın kullanılacak bir gücü yok.",
   "ssov_freyja_called": "Freyja savaşta yanında!",
   "ssov_freyja_used": "Freyja seni bugün zaten kutsadı. Lütfu yarın yine gelir.",
@@ -183,7 +183,7 @@
   "ssov_freyja": "Freyja'nın dikili taşı",
   "ssov_freyja_god": "Freyja",
   "ssov_freyja_lore": "Ölülerin hanımı,\ndüşenlerin yarısını o alır.\nHer gün bir kez yanında savaşır,\ndüşenler gücüne güç katar.",
-  "ssov_freyja_effect": "Günde bir kez gücünü kullan: {2} saniye boyunca %{0} daha fazla hasar verirsin ve her öldürdüğün düşman sağlığının %{1} kadarını geri verir.",
+  "ssov_freyja_effect": "Günde bir kez gücünü kullan:\n{2} saniye boyunca %{0} daha fazla hasar verirsin ve her öldürdüğün düşman sağlığının %{1} kadarını geri verir.",
 
   "ssov_loki": "Loki'nin dikili taşı",
   "ssov_loki_god": "Loki",
@@ -208,12 +208,12 @@
   "ssov_mimir": "Mimir'in dikili taşı",
   "ssov_mimir_god": "Mimir",
   "ssov_mimir_lore": "Odin'in bir gözünü verip su içtiği\nkuyudan Mimir'in başı konuşur.\nKuyuya bak,\ntoprak önünde açılsın.",
-  "ssov_mimir_effect": "Günde bir kez gücünü kullan: haritanda çevrendeki {0} metrelik alan açılır.",
+  "ssov_mimir_effect": "Günde bir kez gücünü kullan:\nharitanda çevrendeki {0} metrelik alan açılır.",
 
   "ssov_hermod": "Hermod'un dikili taşı",
   "ssov_hermod_god": "Hermod",
   "ssov_hermod_lore": "Odin'in çevik oğlu\nHel'in kapısına dokuz gece at sürdü\nve yorulmadı.\nKoş, sen de yorulma.",
-  "ssov_hermod_effect": "Günde bir kez gücünü kullan: {1} saniye boyunca koşarken enerji harcamazsın ve %{0} daha hızlı koşarsın.",
+  "ssov_hermod_effect": "Günde bir kez gücünü kullan:\n{1} saniye boyunca koşarken enerji harcamazsın ve %{0} daha hızlı koşarsın.",
 
   "ssov_sigyn": "Sigyn'in dikili taşı",
   "ssov_sigyn_god": "Sigyn",

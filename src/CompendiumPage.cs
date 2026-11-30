@@ -35,32 +35,34 @@ namespace StandingStonesOfValheim
                 else asleep.Add(stone);
             }
 
+            // Room to read: each part under its heading, each stone its name and (below, set in and softer) its
+            // trial or state, with a little space between stones.
             StringBuilder page = new StringBuilder();
             page.Append(Texts.Get("ssov_page_found", (asleep.Count + awake.Count).ToString(), Stone.All.Length.ToString())).Append('\n');
 
             // The slots: what guides you now, and how far the second slot is.
-            page.Append('\n').Append(string.Format(Header, Texts.Get("ssov_page_slots"))).Append('\n');
+            Heading(page, "ssov_page_slots");
             Stone first = StoneData.Active(player);
             if (!SecondSlot.Enabled) page.Append(Texts.Get("ssov_page_chosen", NameOrEmpty(first))).Append('\n');
             else
             {
                 page.Append(Texts.Get("ssov_page_slot1", NameOrEmpty(first))).Append('\n');
                 if (SecondSlot.Counts(player)) page.Append(Texts.Get("ssov_page_slot2", NameOrEmpty(SecondSlot.Working(player)))).Append('\n');
-                page.Append(SecondSlot.StatusText(player)).Append('\n');
+                page.Append(Texts.SmallLine).Append(Soft(SecondSlot.StatusText(player))).Append('\n');
             }
 
             if (asleep.Count > 0)
             {
-                page.Append('\n').Append(string.Format(Header, Texts.Get("ssov_page_asleep"))).Append('\n');
-                foreach (Stone stone in asleep)
-                    page.Append(Name(stone)).Append(": ").Append(Trials.Line(player, stone, true)).Append('\n');
+                Heading(page, "ssov_page_asleep");
+                for (int i = 0; i < asleep.Count; i++)
+                    Entry(page, asleep[i], Trials.Line(player, asleep[i], true), i > 0);
             }
 
             if (awake.Count > 0)
             {
-                page.Append('\n').Append(string.Format(Header, Texts.Get("ssov_page_awake"))).Append('\n');
-                foreach (Stone stone in awake)
-                    page.Append(Name(stone)).Append(": ").Append(Texts.Get(StoneData.HasBound(player, stone.Id) ? "ssov_page_bound" : "ssov_page_unbound")).Append('\n');
+                Heading(page, "ssov_page_awake");
+                for (int i = 0; i < awake.Count; i++)
+                    Entry(page, awake[i], Texts.Get(StoneData.HasBound(player, awake[i].Id) ? "ssov_page_bound" : "ssov_page_unbound"), i > 0);
             }
 
             // Right under Active effects (the game puts that first), else at the top.
@@ -69,6 +71,23 @@ namespace StandingStonesOfValheim
             for (int i = 0; i < texts.Count; i++)
                 if (texts[i] != null && texts[i].m_topic == effects) { at = i + 1; break; }
             texts.Insert(at, new TextsDialog.TextInfo(Texts.Get("ssov_page_title"), Localization.instance.Localize(page.ToString())));
+        }
+
+        static void Heading(StringBuilder page, string key)
+        {
+            page.Append("\n\n").Append(string.Format(Header, Texts.Get(key))).Append(Texts.Gap);
+        }
+
+        static void Entry(StringBuilder page, Stone stone, string detail, bool gapBefore)
+        {
+            if (gapBefore) page.Append(Texts.SmallLine);
+            page.Append(Name(stone)).Append('\n');
+            page.Append("<indent=4%>").Append(Soft(Stone.KeepTogether(detail))).Append("</indent>\n");
+        }
+
+        static string Soft(string text)
+        {
+            return "<color=#d6cfbf>" + text + "</color>";
         }
 
         // The stone's name in the colour of its kind, as on the altar.

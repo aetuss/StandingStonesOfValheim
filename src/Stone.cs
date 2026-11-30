@@ -111,7 +111,7 @@ namespace StandingStonesOfValheim
         }
 
         // The effect, with this world's numbers filled in.
-        internal string EffectText()
+        internal string EffectText(bool withKey = true)
         {
             string[] args = new string[Values.Length];
             for (int i = 0; i < Values.Length; i++) args[i] = Num(V(i));
@@ -119,9 +119,17 @@ namespace StandingStonesOfValheim
             if (Id == "Sigyn") args[0] = Num(SE_Stone.SigynShown(V(0)));
             // Skadi without the frost resistance (FrostResistant = 0) has a text without it.
             string key = Id == "Skadi" && V(1) < 0.5f ? "ssov_skadi_effect_cold" : Key + "_effect";
-            string text = Texts.Get(key, args);
-            if (Powers.IsCalled(Id)) text += "\n" + Texts.Get("ssov_daily_key", DailyPower.KeyText());
+            string text = KeepTogether(Texts.Get(key, args));
+            if (withKey && Powers.IsCalled(Id)) text += "\n" + Texts.Get("ssov_daily_key", DailyPower.KeyText());
             return text;
+        }
+
+        static readonly System.Text.RegularExpressions.Regex percent = new System.Text.RegularExpressions.Regex(@"(%[\d.,]+|[\d.,]+%) ");
+
+        // A percent stays on the line with the word after it ("%5 daha hızlı" never breaks after "%5").
+        internal static string KeepTogether(string text)
+        {
+            return percent.Replace(text, "$1 ");
         }
 
         // For a daily stone: whether its power is ready today, for the tooltip.
