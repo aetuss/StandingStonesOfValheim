@@ -30,8 +30,8 @@ namespace StandingStonesOfValheim
             if (daily.Length > 0) notes.Add(daily);
             string text = head + Texts.Gap + stone.EffectText(false);
             if (notes.Count > 0) text += Texts.Gap + "<color=#c8c0ae>" + string.Join("\n", notes.ToArray()) + "</color>";
-            // Ends with a line break, like the game's own effect tooltips.
-            return text + "\n";
+            // No line break at the end: the compendium puts the next effect one empty line below, as for the game's own.
+            return text;
         }
 
         // Path stones: their skills rise faster (added like the game's own skill bonuses).

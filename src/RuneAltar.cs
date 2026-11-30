@@ -286,8 +286,13 @@ namespace StandingStonesOfValheim
                 row.Stone = found[i];
                 float y = top - i * RowHeight;
                 Icon(row.Stone, -Width / 2f + 45f, y);
-                Text(Localization.instance.Localize(row.Stone.NameToken), -Width / 2f + 75f + 130f, y, 260f, 18, gui.AveriaSerifBold, TextAnchor.MiddleLeft,
+                // The name, and under it (small, softer) the stone's kind.
+                Text(Localization.instance.Localize(row.Stone.NameToken), -Width / 2f + 75f + 130f, y + 8f, 260f, 18, gui.AveriaSerifBold, TextAnchor.MiddleLeft,
                     Color.Lerp(row.Stone.Glow, Color.white, 0.55f));
+                string kind = Texts.Get("ssov_kind_" + row.Stone.Kind.ToString().ToLowerInvariant());
+                if (kind.IndexOf(':') > 0) kind = kind.Substring(0, kind.IndexOf(':')); // "Güç taşı", not its whole note
+                Text(kind, -Width / 2f + 75f + 130f, y - 11f, 260f, 13, gui.AveriaSerif, TextAnchor.MiddleLeft,
+                    Color.Lerp(row.Stone.Glow, Color.white, 0.75f) * new Color(1f, 1f, 1f, 0.8f));
                 row.Info = Text("", 10f, y, 300f, 15, gui.AveriaSerif, TextAnchor.MiddleLeft, Color.white);
                 Row target = row;
                 row.Button = Button("", Width / 2f - 80f, y, () => Clicked(target, 1));
