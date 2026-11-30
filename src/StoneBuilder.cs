@@ -397,19 +397,30 @@ namespace StandingStonesOfValheim
             }
             Strip(go);
             NoLod(go);
-            float tilt = CartTilt(go, hitch, haveHitch);
+            Vector3 contact;
+            float tilt = CartTilt(go, hitch, haveHitch, out contact);
             go.transform.localRotation = Quaternion.Euler(0f, rotY, 0f) * Quaternion.Euler(tilt, 0f, 0f);
-            Place(go, x, side * (faceDepth + d), Rest.Bottom, 0f);
-            Plugin.Debug("  Cart tipped " + tilt.ToString("F1") + " degrees");
+            // Put down by where its wheels touch the ground, not by its bounds: a tipped part's box reaches
+            // lower than the part itself, and the cart stood that much in the air.
+            Bounds b = LocalBounds(go);
+            float wheelY = root.transform.InverseTransformPoint(go.transform.TransformPoint(contact)).y;
+            Vector3 p = go.transform.localPosition;
+            go.transform.localPosition = new Vector3(p.x + x - b.center.x, p.y - wheelY, p.z + side * (faceDepth + d) - b.center.z);
+            SettleOnGround settle = go.AddComponent<SettleOnGround>();
+            settle.m_byPivot = true;
+            settle.m_sink = -go.transform.localPosition.y; // its origin stays this high over the ground
+            Plugin.Debug("  Cart tipped " + tilt.ToString("F1") + " degrees, wheels touch at " + contact.ToString("F2"));
         }
 
-        // The shafts' boxes reach lower than their tips (which curve up), so the angle from the boxes leaves
-        // the tips a little off the ground (seen in game at 11.6 degrees): this much more lays them down.
-        const float ShaftTips = 4.5f;
+        // A little more than the tips' boxes say, so the shaft tips go just into the ground rather than hang
+        // over it.
+        const float ShaftTips = 1.5f;
 
-        static float CartTilt(GameObject go, Vector3 hitch, bool haveHitch)
+        // The tip angle, and where the wheels touch the ground (in the cart's own frame).
+        static float CartTilt(GameObject go, Vector3 hitch, bool haveHitch, out Vector3 contact)
         {
             const float fallback = 14f;
+            contact = Vector3.zero;
             // Each part's box corners, in the cart's own frame.
             List<Vector3[]> parts = new List<Vector3[]>();
             float low = float.MaxValue;
@@ -433,6 +444,7 @@ namespace StandingStonesOfValheim
             if (wheel < 0) return guess;
             Bounds wb = new Bounds(parts[wheel][0], Vector3.zero);
             foreach (Vector3 c in parts[wheel]) wb.Encapsulate(c);
+            contact = new Vector3(wb.center.x, low, wb.center.z);
             if (wb.size.z > 1.5f) return guess; // the lowest part isn't a wheel
             float axle = wb.center.z;
             // The hitch side: where the attach point is, else the side reaching furthest.
