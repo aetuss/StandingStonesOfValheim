@@ -45,7 +45,8 @@ namespace StandingStonesOfValheim
             if (stone == null || player == null) return "";
             string text = stone.NameToken + "\n[<color=yellow><b>$KEY_Use</b></color>] $ssov_read";
             if (StoneData.IsActive(player, stone.Id)) text += "\n<color=#9fd49f>$ssov_is_chosen</color>";
-            else if (StoneData.HasFound(player, stone.Id) && !Trials.IsAwake(player, stone)) text += "\n<color=#b0b0b0>$ssov_asleep_hover</color>";
+            // A stone not touched yet sleeps too (its trial comes with the first touch).
+            else if (!Trials.IsAwake(player, stone)) text +="\n<color=#b0b0b0>$ssov_asleep_hover</color>";
             else text += "\n[<color=yellow><b>" + (ZInput.IsGamepadActive() ? "$KEY_AltKeys + $KEY_Use" : "$KEY_AltPlace + $KEY_Use") + "</b></color>] $ssov_choose";
             return Localization.instance.Localize(text);
         }

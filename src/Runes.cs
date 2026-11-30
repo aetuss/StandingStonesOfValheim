@@ -121,10 +121,11 @@ namespace StandingStonesOfValheim
                     Vector2 uv = new Vector2((x + 0.5f) / size, (y + 0.5f) / size);
                     Vector2 runeUv = new Vector2((uv.x - 0.5f) / 0.8f + 0.5f, (uv.y - 0.5f) / 0.8f + 0.5f);
                     float d = Distance(strokes, runeUv);
-                    float core = Mathf.Clamp01((0.075f - d) / 0.018f);
-                    float rim = Mathf.Clamp01((0.12f - d) / 0.02f);
-                    float shadow = Mathf.Clamp01((0.2f - d) / 0.08f);
-                    Color c = new Color(0f, 0f, 0f, shadow * 0.45f);
+                    // Bold strokes: thin lines read as a scratch on the map, not a mark.
+                    float core = Mathf.Clamp01((0.1f - d) / 0.018f);
+                    float rim = Mathf.Clamp01((0.145f - d) / 0.02f);
+                    float shadow = Mathf.Clamp01((0.23f - d) / 0.08f);
+                    Color c = new Color(0f, 0f, 0f, shadow * 0.55f);
                     c = Color.Lerp(c, new Color(0.08f, 0.07f, 0.06f, 1f), rim);
                     c = Color.Lerp(c, new Color(0.96f, 0.96f, 0.94f, 1f), core);
                     c.a = Mathf.Max(c.a, Mathf.Max(rim, core));

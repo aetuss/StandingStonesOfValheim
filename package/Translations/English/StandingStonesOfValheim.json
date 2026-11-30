@@ -78,7 +78,6 @@
   "ssov_trial_line": "Trial: {0} ({1}/{2})",
   "ssov_trial_short": "{0} ({1}/{2})",
   "ssov_trial_help": "Pass it and the stone awakens: then you can choose it and bind it to your altar.",
-  "ssov_trial_given": "{0} gives you a trial: {1}",
   "ssov_trial_progress": "Trial ({0}): {1}/{2}",
   "ssov_awakened": "{0} awakens!",
 
@@ -98,7 +97,7 @@
   "ssov_loki_trial": "Land a backstab on an enemy that hasn't noticed you",
   "ssov_vidarr_trial": "Kill {0} enemies in melee with no shield in hand",
   "ssov_njord_trial": "Sail {0} m on a ship you steer",
-  "ssov_idun_trial": "Eat berries {0} times (raspberries, blueberries, cloudberries or vineberries)",
+  "ssov_idun_trial": "Eat berries {0} times",
   "ssov_mimir_trial": "Read {0} different runestones",
   "ssov_hermod_trial": "Run {0} m",
   "ssov_sigyn_trial": "Hold out for {0} seconds while Burning",

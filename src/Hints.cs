@@ -93,7 +93,8 @@ namespace StandingStonesOfValheim
             float until = Time.time + 120f;
             while (TextViewer.instance != null && TextViewer.instance.IsVisible() && Time.time < until) yield return null;
             yield return new WaitForSeconds(0.4f);
-            if (Player.m_localPlayer != null) Player.m_localPlayer.Message(MessageHud.MessageType.Center, text, 0, null);
+            // In the corner, not across the middle of the screen: it comes after every reading.
+            if (Player.m_localPlayer != null) Player.m_localPlayer.Message(MessageHud.MessageType.TopLeft, text, 0, null);
         }
     }
 }

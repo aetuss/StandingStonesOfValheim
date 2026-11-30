@@ -78,7 +78,6 @@
   "ssov_trial_line": "Sınav: {0} ({1}/{2})",
   "ssov_trial_short": "{0} ({1}/{2})",
   "ssov_trial_help": "Sınavı geçince taş uyanır; o zaman onu seçebilir ve sunağına bağlayabilirsin.",
-  "ssov_trial_given": "{0} sana bir sınav verdi: {1}",
   "ssov_trial_progress": "Sınav ({0}): {1}/{2}",
   "ssov_awakened": "{0} uyandı!",
 
@@ -98,7 +97,7 @@
   "ssov_loki_trial": "Seni fark etmemiş bir düşmanı arkadan vur",
   "ssov_vidarr_trial": "Elinde kalkan yokken yakın dövüşte {0} düşman öldür",
   "ssov_njord_trial": "Dümenini tuttuğun bir gemiyle {0} metre yol al",
-  "ssov_idun_trial": "{0} kez meyve ye (ahududu, yaban mersini, Norveç böğürtleni ya da asma yemişi)",
+  "ssov_idun_trial": "{0} kez meyve ye",
   "ssov_mimir_trial": "{0} farklı rün taşı oku",
   "ssov_hermod_trial": "Koşarak {0} metre yol al",
   "ssov_sigyn_trial": "Yanıyorsun etkisi altındayken {0} saniye dayan",

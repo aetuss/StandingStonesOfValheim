@@ -268,24 +268,23 @@ namespace StandingStonesOfValheim
                     Leaning("AxeBerzerkr", -0.4f, -1, 1.4f);
                     Lying("TrophyFenring", 0.2f, 1.1f, 1, 200f, 0.8f);
                     break;
-                case "Idun": // the keeper of the apples of youth: berry bushes and berries
-                    Standing("BlueberryBush", -1.2f, 1.3f, -1, 0f, 1.2f);
-                    Standing("RaspberryBush", 1.3f, 1.2f, -1, 70f, 1.2f);
-                    Lying("Blueberries", 0.3f, 1f, -1, 30f, 0.35f);
-                    Lying("Raspberry", -0.3f, 1.1f, -1, 120f, 0.35f);
+                case "Idun": // the keeper of the apples of youth: her garden of berry bushes
+                    Prop(new[] { "BlueberryBush" }, -1.35f, 1.2f, -1, 0f, 1.5f, false);
+                    Prop(new[] { "RaspberryBush" }, 1.35f, 1.2f, -1, 70f, 1.5f, false);
+                    Prop(new[] { "CloudberryBush", "BlueberryBush" }, 0f, 1.7f, -1, 30f, 0.9f, false);
                     break;
                 case "Mimir": // the well of wisdom, and the wise head
-                    Standing("piece_cauldron", -1.1f, 1.3f, -1, 20f, 1.1f);
-                    Lying("TrophySkeleton", 0.9f, 1f, -1, 160f, 0.6f);
+                    Prop(new[] { "piece_cauldron" }, -1.1f, 1.3f, -1, 20f, 1.6f, false);
+                    Prop(new[] { "giant_skull", "TrophySkeleton" }, 1.1f, 1.3f, -1, 200f, 1.3f, false);
                     break;
-                case "Hermod": // the messenger's ride and spear
-                    Lying("SaddleLox", -0.7f, 1.2f, -1, 40f, 1.3f);
-                    Leaning("SpearElderbark", 0.4f, -1, 1.8f);
+                case "Hermod": // the messenger's road: a cart, and the head of a steed
+                    Prop(new[] { "Cart" }, 0f, 1.4f, -1, 90f, 2.6f, false);
+                    Prop(new[] { "TrophyLox" }, 0.3f, 1.1f, 1, 200f, 1f, true);
                     break;
-                case "Sigyn": // the bowl she holds over Loki
-                    Standing("Tankard", 0.8f, 1.1f, -1, 30f, 0.35f);
-                    Lying("Ooze", -0.8f, 1f, -1, 0f, 0.35f);
-                    Lying("Ooze", -1.1f, 1.3f, -1, 70f, 0.3f);
+                case "Sigyn": // the bowl she holds over Loki, and the chains that bind him
+                    Prop(new[] { "piece_MeadCauldron", "piece_cauldron" }, -0.9f, 1.3f, -1, 30f, 1.4f, false);
+                    Prop(new[] { "Chain" }, 0.9f, 1.1f, -1, 40f, 0.9f, true);
+                    Prop(new[] { "Chain" }, 1.35f, 1.6f, -1, 150f, 0.7f, true);
                     break;
                 case "Njord":
                     Lying("FishingRod", 0.9f, 1f, -1, 30f, 1.8f);
@@ -309,6 +308,25 @@ namespace StandingStonesOfValheim
             modifier.m_paintCleared = true;
             modifier.m_paintRadius = RingRadius + 0.6f;
             modifier.m_paintType = TerrainModifier.PaintType.Dirt;
+        }
+
+        // A thing scaled to the given size (bigger or smaller than the game's own), standing as it is or lying
+        // with its thinnest side down. When the stone loads it settles onto the ground (SettleOnGround), so
+        // it neither floats nor sinks whatever its mesh's pivot is.
+        static void Prop(string[] names, float x, float d, int side, float rotY, float size, bool lying)
+        {
+            GameObject go = Copy(names);
+            if (go == null) return;
+            Quaternion turn = Quaternion.Euler(0f, rotY, 0f);
+            if (lying) turn = turn * Quaternion.FromToRotation(Axis(Smallest(OwnBounds(go).size)), Vector3.up);
+            go.transform.localRotation = turn;
+            Bounds b = LocalBounds(go);
+            float extent = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+            if (extent > 0.01f) go.transform.localScale = go.transform.localScale * (size / extent);
+            b = LocalBounds(go);
+            Move(go, b, new Vector3(x, 0f, side * (faceDepth + d)));
+            go.AddComponent<SettleOnGround>().m_sink = lying ? 0f : 0.03f * b.size.y;
+            Plugin.Debug("  " + go.name + (lying ? " lying" : " standing") + ", size " + b.size.ToString("F2"));
         }
 
         // An item lying flat on the ground, its thinnest side down, at most maxSize across.
@@ -552,6 +570,31 @@ namespace StandingStonesOfValheim
             }
             if (move == float.MaxValue) return;
             transform.position += wallward * (move - 0.02f);
+        }
+    }
+
+    // A prop set down on the ground when the stone loads: once the levelled ground is in place, its lowest
+    // visible point is put on the ground (m_sink lower, so a bush's foot is in the soil, not on it).
+    class SettleOnGround : MonoBehaviour
+    {
+        public float m_sink;
+
+        System.Collections.IEnumerator Start()
+        {
+            yield return new WaitForSeconds(1.5f);
+            Bounds b = new Bounds();
+            bool any = false;
+            foreach (Renderer renderer in GetComponentsInChildren<Renderer>())
+            {
+                if (!renderer.enabled || renderer is ParticleSystemRenderer) continue;
+                if (!any) { b = renderer.bounds; any = true; }
+                else b.Encapsulate(renderer.bounds);
+            }
+            if (!any) yield break;
+            RaycastHit hit;
+            Vector3 from = new Vector3(b.center.x, b.max.y + 5f, b.center.z);
+            if (Physics.Raycast(from, Vector3.down, out hit, b.size.y + 15f, LayerMask.GetMask("terrain")))
+                transform.position += Vector3.up * (hit.point.y - m_sink - b.min.y);
         }
     }
 

@@ -183,14 +183,13 @@ namespace StandingStonesOfValheim
             Plugin.Debug(stone.Id + "'s stone awakened");
         }
 
-        // The first touch of a stone: its trial is given.
+        // The first touch of a stone: its trial is given. No message of its own: the stone's text (E) or the
+        // "this stone sleeps" message (Shift+E) already tells it, and one message at a time is enough.
         internal static void Give(Player player, Stone stone)
         {
             Changed();
             // Found while trials are off: it stays awake if they're turned on later.
             if (!Enabled) StoneData.AddAwake(player, stone.Id);
-            if (IsAwake(player, stone)) return;
-            player.Message(MessageHud.MessageType.TopLeft, Texts.Get("ssov_trial_given", "$" + stone.Key + "_god", Text(stone)), 0, Runes.Icon(stone));
         }
 
         // ---- what happens ----
