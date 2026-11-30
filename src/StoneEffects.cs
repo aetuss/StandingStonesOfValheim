@@ -105,6 +105,8 @@ namespace StandingStonesOfValheim
         static readonly Dictionary<string, int> hashes = new Dictionary<string, int>();
         internal static readonly System.Reflection.FieldInfo effectTime = AccessTools.Field(typeof(StatusEffect), "m_time");
 
+        internal static bool Ready { get { return hashes.Count > 0; } }
+
         internal static void Register()
         {
             foreach (Stone stone in Stone.All)
@@ -139,6 +141,14 @@ namespace StandingStonesOfValheim
                 else if (!has && wanted) seman.AddStatusEffect(hash, false, 0, 0f, 0);
             }
             Powers.OnStoneChanged(player);
+        }
+
+        // Only adds the chosen stone's effect again (Apply also resets the cold for Skadi, not wanted here).
+        internal static bool PutBack(Player player, Stone stone)
+        {
+            int hash;
+            if (!hashes.TryGetValue(stone.Id, out hash)) return false;
+            return player.GetSEMan().AddStatusEffect(hash, false, 0, 0f, 0) != null;
         }
 
         // The local player's chosen stone, if it is this one.

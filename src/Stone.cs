@@ -97,7 +97,9 @@ namespace StandingStonesOfValheim
         {
             string[] args = new string[Values.Length];
             for (int i = 0; i < Values.Length; i++) args[i] = Mathf.RoundToInt(V(i)).ToString();
-            string text = Texts.Get(Key + "_effect", args);
+            // Skadi without the frost resistance (FrostResistant = 0) has a text without it.
+            string key = Id == "Skadi" && V(1) < 0.5f ? "ssov_skadi_effect_cold" : Key + "_effect";
+            string text = Texts.Get(key, args);
             if (Id == Powers.Freyja) text += "\n" + Texts.Get("ssov_daily_key", DailyPower.KeyText());
             return text;
         }
@@ -117,11 +119,20 @@ namespace StandingStonesOfValheim
             return null;
         }
 
+        // Asked for every tree and rock while the game generates a zone, so it's a lookup, not a search.
+        static Dictionary<string, Stone> byLocation;
+
         internal static Stone ByLocation(string locationName)
         {
-            foreach (Stone stone in All)
-                if (stone.LocationName == locationName) return stone;
-            return null;
+            if (locationName == null) return null;
+            if (byLocation == null)
+            {
+                Dictionary<string, Stone> map = new Dictionary<string, Stone>();
+                foreach (Stone stone in All) map[stone.LocationName] = stone;
+                byLocation = map;
+            }
+            Stone found;
+            return byLocation.TryGetValue(locationName, out found) ? found : null;
         }
 
         internal static void BindConfig(ConfigFile config)

@@ -100,6 +100,7 @@
   "ssov_skadi_god": "Skadi",
   "ssov_skadi_lore": "She chose a husband by his feet\nand left him for the mountains.\nThe cold bows to her,\nbut it never leaves her.",
   "ssov_skadi_effect": "The cold and freezing hold you {0}% less, and you are resistant to frost.",
+  "ssov_skadi_effect_cold": "The cold and freezing hold you {0}% less.",
 
   "ssov_heimdall": "Heimdall's Stone",
   "ssov_heimdall_god": "Heimdall",

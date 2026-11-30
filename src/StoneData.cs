@@ -72,34 +72,71 @@ namespace StandingStonesOfValheim
             Set(player, BoundKey, string.Join(",", ids.ToArray()));
         }
 
-        // Hel's mark lasts until this world time (seconds); 0 or past: no mark.
+        // Hel's mark and the daily powers count in a world's time, but the character goes from world to world.
+        // So each world has its own entry ("SSoV_Daily_Freyja@<world>"): another world's doesn't count, and
+        // it's still there when the character goes back. 1.1.0 saved one entry with no world; it's read
+        // while this world has none of its own, and dropped when this world gets one.
+        static string World()
+        {
+            // A client gets the world from the server when it connects; until then there's none.
+            long uid = 0;
+            try { uid = ZNet.instance != null ? ZNet.instance.GetWorldUID() : 0; }
+            catch (System.NullReferenceException) { }
+            return "@" + uid.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        // This world's value for key; legacy: it's 1.1.0's entry (which may be another world's).
+        static string ThisWorld(Player player, string key, out bool legacy)
+        {
+            string value = Get(player, key + World());
+            legacy = value.Length == 0 && Get(player, key).Length > 0;
+            return legacy ? Get(player, key) : value;
+        }
+
+        static void SetThisWorld(Player player, string key, string value)
+        {
+            Set(player, key, "");
+            Set(player, key + World(), value);
+        }
+
+        // Hel's mark lasts until this world time (seconds); 0 or past: no mark (or it's another world's).
         internal static double MarkUntil(Player player)
         {
+            bool legacy;
             double until;
-            return double.TryParse(Get(player, MarkKey), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out until) ? until : 0;
+            if (!double.TryParse(ThisWorld(player, MarkKey, out legacy), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out until)) return 0;
+            // A mark never lasts more than a day; an old one (no world) further off than that came from
+            // another world.
+            if (legacy && ZNet.instance != null && EnvMan.instance != null && until - ZNet.instance.GetTimeSeconds() > EnvMan.instance.m_dayLengthSec * 1.1) return 0;
+            return until;
         }
 
         internal static void SetMarkUntil(Player player, double until)
         {
-            Set(player, MarkKey, until > 0 ? until.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : "");
+            SetThisWorld(player, MarkKey, until > 0 ? until.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : "");
         }
 
-        // The in-game day a daily power was last used on, -1 for never.
+        // The in-game day of this world a daily power was last used on, -1 for never (or not in this world).
         internal static int LastDaily(Player player, string id)
         {
+            bool legacy;
             int day;
-            return int.TryParse(Get(player, DailyPrefix + id), out day) ? day : -1;
+            return int.TryParse(ThisWorld(player, DailyPrefix + id, out legacy), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out day) ? day : -1;
         }
 
         internal static void SetLastDaily(Player player, string id, int day)
         {
-            Set(player, DailyPrefix + id, day.ToString());
+            SetThisWorld(player, DailyPrefix + id, day.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
 
+        // Everything the mod saved on this character, in every world.
         internal static void Reset(Player player)
         {
-            foreach (string key in new[] { ActiveKey, FoundKey, BoundKey, MarkKey }) Set(player, key, "");
-            foreach (Stone stone in Stone.All) Set(player, DailyPrefix + stone.Id, "");
+            if (player == null) return;
+            List<string> keys = new List<string>();
+            foreach (string key in player.m_customData.Keys)
+                if (key.StartsWith("SSoV_", System.StringComparison.Ordinal)) keys.Add(key);
+            foreach (string key in keys) player.m_customData.Remove(key);
         }
     }
 }

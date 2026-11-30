@@ -1,3 +1,11 @@
+## 1.1.1
+
+- Fixed: a daily power used in one world no longer stays "used" in another world, and Hel's mark no longer follows you into another world.
+- Fixed: the daily power key (H) now works while you move, run or hold other keys.
+- Multiplayer: Heimdall's red dots also show creatures another player's game runs, and a server admin can use `ssov_info`, `ssov_goto` and `ssov_placestones` on a dedicated server.
+- Safer stones in existing worlds: no stone on ground players dug or levelled, or near a grave, and nothing is changed if the game refuses to build one.
+- Smaller fixes: the rune altar never binds a stone for free, Freyja's blessing doesn't heal you for killing your own tamed animals, `CopiesPerStone` and `StoneSpacing` count for a new world without a restart, and a few Turkish texts read better.
+
 ## 1.1.0
 
 - Works in existing worlds: the first time a world loads with the mod, the server adds the stones it's missing (one of each god's in land already explored, on open ground away from players' buildings and the game's own places; the rest in unexplored land). Done once per world; `PlaceInExistingWorlds` turns it off, `ssov_placestones` runs it by hand.

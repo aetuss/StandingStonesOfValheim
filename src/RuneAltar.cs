@@ -187,17 +187,24 @@ namespace StandingStonesOfValheim
             Build(player);
         }
 
+        static bool blocking; // input is blocked for the window (kept apart: the window can vanish on its own)
+
         internal static void Close()
         {
-            if (panel == null) return;
-            Object.Destroy(panel);
+            if (panel != null) Object.Destroy(panel);
             panel = null;
-            GUIManager.BlockInput(false);
+            if (blocking) GUIManager.BlockInput(false);
+            blocking = false;
         }
 
         internal static void Tick()
         {
-            if (panel == null) return;
+            // The window went with its scene (logout while it was open): give the input back.
+            if (panel == null)
+            {
+                if (blocking) Close();
+                return;
+            }
             Player player = Player.m_localPlayer;
             if (player == null || player.IsDead() || Vector3.Distance(player.transform.position, altarAt) > 6f || Input.GetKeyDown(KeyCode.Escape) ||
                 (Time.time - openedAt > 0.3f && ZInput.GetButtonDown("Use")))
@@ -254,6 +261,7 @@ namespace StandingStonesOfValheim
             Button(Texts.Get("ssov_altar_close"), 0f, -height + 40f, Close);
             Refresh(player);
             GUIManager.BlockInput(true);
+            blocking = true;
         }
 
         static void Clicked(Row row)
@@ -341,9 +349,11 @@ namespace StandingStonesOfValheim
             bool free = player.NoCostCheat();
             foreach (Offering offering in stone.Offerings)
             {
+                if (free) continue;
                 ItemDrop item = ItemOf(offering);
-                if (item == null || free) continue;
-                if (inventory.CountItems(item.m_itemData.m_shared.m_name, -1, false) < offering.Amount)
+                // An item the game doesn't know (renamed in a game update) can't be offered: no free binding.
+                if (item == null) Plugin.Log.LogWarning("The rune altar's offering " + offering.Item + " for " + stone.Id + " isn't an item in this version of the game.");
+                if (item == null || inventory.CountItems(item.m_itemData.m_shared.m_name, -1, false) < offering.Amount)
                 {
                     Tell(Texts.Get("ssov_altar_missing", OfferingText(stone)), new Color(1f, 0.55f, 0.45f));
                     return;

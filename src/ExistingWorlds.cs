@@ -29,7 +29,27 @@ namespace StandingStonesOfValheim
         static readonly System.Reflection.FieldInfo objectsByID = AccessTools.Field(typeof(ZDOMan), "m_objectsByID");
 
         static bool started;
+        static bool running;
         static float readySince = -1f;
+
+        // The game's methods this needs, with the parameters the mod knows. After a game update that changes
+        // them, nothing is placed (rather than clearing trees and then failing).
+        static bool GameMatches()
+        {
+            return generatedZones != null && objectsByID != null && registerLocation != null && spawnLocation != null &&
+                Matches(registerLocation, typeof(ZoneSystem.ZoneLocation), typeof(Vector3), typeof(bool)) &&
+                Matches(spawnLocation, typeof(ZoneSystem.ZoneLocation), typeof(int), typeof(Vector3), typeof(Quaternion), typeof(ZoneSystem.SpawnMode),
+                    typeof(List<GameObject>), typeof(bool));
+        }
+
+        static bool Matches(System.Reflection.MethodInfo method, params System.Type[] types)
+        {
+            System.Reflection.ParameterInfo[] parameters = method.GetParameters();
+            if (parameters.Length != types.Length) return false;
+            for (int i = 0; i < types.Length; i++)
+                if (parameters[i].ParameterType != types[i]) return false;
+            return true;
+        }
 
         // Called every frame (StoneUpdater): waits until the world and its locations are ready on the
         // server, then runs the pass once if this world hasn't had it.
@@ -50,7 +70,7 @@ namespace StandingStonesOfValheim
                 return;
             }
             if (readySince < 0f) readySince = Time.time;
-            if (Time.time - readySince < 10f) return; // let the world settle first
+            if (Time.time - readySince < 10f || running) return; // let the world settle first (and a pass started by hand finish)
             started = true;
             if (zones.GetGlobalKey(DoneKey))
             {
@@ -60,15 +80,23 @@ namespace StandingStonesOfValheim
             Plugin.Instance.StartCoroutine(Run(null));
         }
 
-        // From the console (ssov_placestones): run again now, whether or not the world had its pass.
-        internal static void RunNow(Terminal context)
+        // From the console (ssov_placestones, here or from an admin's game): run again now, whether or not
+        // the world had its pass. tell gets the result.
+        internal static void RunNow(System.Action<string> tell)
         {
-            Plugin.Instance.StartCoroutine(Run(context));
+            if (running)
+            {
+                tell("Stones in existing worlds: already looking; the result follows when it's done.");
+                return;
+            }
+            Plugin.Instance.StartCoroutine(Run(tell));
         }
 
         // ---- what's around a spot ----
 
-        enum Thing { Other, Building, Natural, BigRock }
+        // Building: a player's piece, or a grave (a stone never goes near those). Terrain: a zone's record of
+        // ground players dug or levelled.
+        enum Thing { Other, Building, Natural, BigRock, Terrain }
 
         static readonly Dictionary<int, Thing> kinds = new Dictionary<int, Thing>();
 
@@ -80,7 +108,8 @@ namespace StandingStonesOfValheim
             GameObject prefab = ZNetScene.instance.GetPrefab(prefabHash);
             if (prefab != null)
             {
-                if (prefab.GetComponent<Piece>() != null) kind = Thing.Building;
+                if (prefab.GetComponent<Piece>() != null || prefab.GetComponent<TombStone>() != null) kind = Thing.Building;
+                else if (prefab.GetComponent<TerrainComp>() != null) kind = Thing.Terrain;
                 else if (prefab.GetComponent<Character>() != null || prefab.GetComponent<ItemDrop>() != null || prefab.GetComponent<Container>() != null ||
                          prefab.GetComponent<TombStone>() != null || prefab.GetComponent<Ship>() != null || prefab.GetComponent<RuneStone>() != null ||
                          prefab.GetComponent<Vegvisir>() != null || prefab.GetComponent<LocationProxy>() != null) kind = Thing.Other;
@@ -97,6 +126,7 @@ namespace StandingStonesOfValheim
         {
             internal readonly Dictionary<Vector2s, List<ZDO>> Buildings = new Dictionary<Vector2s, List<ZDO>>();
             internal readonly Dictionary<Vector2s, List<ZDO>> Nature = new Dictionary<Vector2s, List<ZDO>>();
+            internal readonly HashSet<Vector2s> Terraformed = new HashSet<Vector2s>();
         }
 
         static Index BuildIndex()
@@ -110,8 +140,13 @@ namespace StandingStonesOfValheim
                 if (zdo == null) continue;
                 Thing kind = KindOf(zdo.GetPrefab());
                 if (kind == Thing.Other) continue;
-                Dictionary<Vector2s, List<ZDO>> map = kind == Thing.Building ? index.Buildings : index.Nature;
                 Vector2s zone = ZoneSystem.GetZone(zdo.GetPosition());
+                if (kind == Thing.Terrain)
+                {
+                    index.Terraformed.Add(zone);
+                    continue;
+                }
+                Dictionary<Vector2s, List<ZDO>> map = kind == Thing.Building ? index.Buildings : index.Nature;
                 List<ZDO> list;
                 if (!map.TryGetValue(zone, out list)) map[zone] = list = new List<ZDO>();
                 list.Add(zdo);
@@ -138,18 +173,56 @@ namespace StandingStonesOfValheim
 
         // ---- the pass ----
 
-        static IEnumerator Run(Terminal context)
+        static IEnumerator Run(System.Action<string> tell)
+        {
+            running = true;
+            try
+            {
+                IEnumerator pass = Pass(tell);
+                while (true)
+                {
+                    object step = null;
+                    bool more = false;
+                    try
+                    {
+                        more = pass.MoveNext();
+                        if (more) step = pass.Current;
+                    }
+                    catch (System.Exception e)
+                    {
+                        Plugin.Log.LogError("Stones in existing worlds: stopped by an error; the world isn't marked, so it's tried again next time. " + e);
+                        if (tell != null) tell("Stones in existing worlds: stopped by an error (see the log).");
+                    }
+                    if (!more) break;
+                    yield return step;
+                }
+            }
+            finally
+            {
+                running = false;
+            }
+        }
+
+        // The world was left while the pass ran (back to the menu, or another world loaded).
+        static bool Left(ZoneSystem zones)
+        {
+            return ZoneSystem.instance != zones || ZNet.instance == null || ZDOMan.instance == null;
+        }
+
+        static IEnumerator Pass(System.Action<string> tell)
         {
             ZoneSystem zones = ZoneSystem.instance;
-            HashSet<Vector2s> generated = generatedZones != null ? generatedZones.GetValue(zones) as HashSet<Vector2s> : null;
-            if (generated == null || registerLocation == null || spawnLocation == null)
+            HashSet<Vector2s> generated = generatedZones != null && zones != null ? generatedZones.GetValue(zones) as HashSet<Vector2s> : null;
+            if (generated == null || !GameMatches())
             {
                 Plugin.Log.LogWarning("Stones in existing worlds: this version of the game isn't the one the mod knows; nothing placed.");
+                if (tell != null) tell("Stones in existing worlds: this version of the game isn't the one the mod knows; nothing placed.");
                 yield break;
             }
             Plugin.Log.LogInfo("Stones in existing worlds: looking for missing stones...");
             Index index = BuildIndex();
             yield return null;
+            if (Left(zones)) yield break;
 
             List<Vector3> stones = new List<Vector3>();
             Dictionary<string, int> counts = new Dictionary<string, int>();
@@ -180,7 +253,11 @@ namespace StandingStonesOfValheim
                     unexplored[zone] = WorldGenerator.instance.GetBiome(center);
                     checkedZones++;
                 }
-                if (x % 16 == 0) yield return null;
+                if (x % 16 == 0)
+                {
+                    yield return null;
+                    if (Left(zones)) yield break;
+                }
             }
             Plugin.Debug("Stones in existing worlds: " + checkedZones + " unexplored zones, " + generated.Count + " explored");
 
@@ -205,6 +282,7 @@ namespace StandingStonesOfValheim
                     if (round == 1) missing = 1;
                     for (int copy = 0; copy < missing; copy++)
                     {
+                        if (Left(zones)) yield break;
                         Vector3 spot;
                         bool explored;
                         ResetWhy();
@@ -220,7 +298,14 @@ namespace StandingStonesOfValheim
                         else
                         {
                             Found found = new Found();
-                            yield return Plugin.Instance.StartCoroutine(FindUnexplored(stone, unexplored, stones, random, found));
+                            // Run here (not as a coroutine of its own), so an error in it is caught like any other.
+                            IEnumerator search = FindUnexplored(stone, unexplored, stones, random, found);
+                            while (search.MoveNext())
+                            {
+                                yield return search.Current;
+                                if (Left(zones)) yield break;
+                            }
+                            if (Left(zones)) yield break;
                             spot = found.Spot;
                             if (found.Ok) explored = false;
                             else if (FindExplored(stone, generated, index, stones, random, out spot)) explored = true;
@@ -230,7 +315,14 @@ namespace StandingStonesOfValheim
                                 break;
                             }
                         }
-                        if (explored) Build(location, stone, spot, index, random);
+                        if (explored)
+                        {
+                            if (!Build(location, stone, spot, index, random))
+                            {
+                                if (tell != null) tell("Stones in existing worlds: the game refused to build a stone; stopped (see the log).");
+                                yield break; // the world isn't marked: it's tried again next time
+                            }
+                        }
                         else
                         {
                             registerLocation.Invoke(zones, new object[] { location, spot, false });
@@ -266,11 +358,12 @@ namespace StandingStonesOfValheim
             }
             if (short_.Count > 0) Plugin.Log.LogInfo("Stones in existing worlds: no good spot left for every copy of: " + string.Join(", ", short_.ToArray()) + " (stones now in the world)");
 
+            if (Left(zones)) yield break;
             zones.SetGlobalKey(DoneKey);
             string summary = report.Count == 0 ? "every god already had its stones; nothing added."
                 : "added " + (inExplored + inUnexplored) + " stones, " + inExplored + " in explored land and " + inUnexplored + " where nobody has been yet: " + string.Join(", ", report.ToArray()) + ".";
             Plugin.Log.LogInfo("Stones in existing worlds: " + summary);
-            if (context != null) context.AddString("Stones in existing worlds: " + summary);
+            if (tell != null) tell("Stones in existing worlds: " + summary);
         }
 
         static void Add(Dictionary<string, int> map, string id)
@@ -282,21 +375,39 @@ namespace StandingStonesOfValheim
 
         // Builds the stone at once in a zone that already exists, as the game does when it generates a
         // zone: the location is registered as placed and a location proxy (saved with the world) is made.
-        static void Build(ZoneSystem.ZoneLocation location, Stone stone, Vector3 spot, Index index, System.Random random)
+        // false if the game refused (then nothing was changed, and no more are tried).
+        static bool Build(ZoneSystem.ZoneLocation location, Stone stone, Vector3 spot, Index index, System.Random random)
         {
-            // Natural things right in the ring go (never a player's piece: those were kept 50 m away).
+            ZoneSystem zones = ZoneSystem.instance;
+            Vector2s zone = ZoneSystem.GetZone(spot);
+            try
+            {
+                registerLocation.Invoke(zones, new object[] { location, spot, true });
+                Quaternion rotation = Quaternion.Euler(0f, random.Next(16) * 22.5f, 0f);
+                spawnLocation.Invoke(zones, new object[] { location, random.Next(), spot, rotation, ZoneSystem.SpawnMode.Full, new List<GameObject>(), false });
+            }
+            catch (System.Exception e)
+            {
+                ZoneSystem.LocationInstance instance;
+                if (zones.m_locationInstances.TryGetValue(zone, out instance) && instance.m_location == location) zones.m_locationInstances.Remove(zone);
+                Plugin.Log.LogError("Stones in existing worlds: the game refused to build " + stone.Id + "; stopping. " + e);
+                return false;
+            }
+            // Natural things right in the ring go (never a player's piece: those were kept 50 m away). The
+            // list was made at the start, and the game reuses its records: each is checked again first.
             int removed = 0;
             foreach (ZDO zdo in new List<ZDO>(Near(index.Nature, spot, RingClear)))
             {
+                if (!zdo.IsValid()) continue;
+                Thing kind = KindOf(zdo.GetPrefab());
+                Vector3 q = zdo.GetPosition();
+                if ((kind != Thing.Natural && kind != Thing.BigRock) || new Vector2(q.x - spot.x, q.z - spot.z).sqrMagnitude > RingClear * RingClear) continue;
                 if (!zdo.IsOwner()) zdo.SetOwner(ZDOMan.GetSessionID());
                 ZDOMan.instance.DestroyZDO(zdo);
                 removed++;
             }
-            ZoneSystem zones = ZoneSystem.instance;
-            registerLocation.Invoke(zones, new object[] { location, spot, true });
-            Quaternion rotation = Quaternion.Euler(0f, random.Next(16) * 22.5f, 0f);
-            spawnLocation.Invoke(zones, new object[] { location, random.Next(), spot, rotation, ZoneSystem.SpawnMode.Full, new List<GameObject>(), false });
             Plugin.Debug("Stones in existing worlds: built " + stone.Id + " at " + spot.ToString("F0") + " in explored land (" + removed + " trees/rocks cleared)");
+            return true;
         }
 
         // ---- where ----
@@ -304,7 +415,7 @@ namespace StandingStonesOfValheim
         // Ground that suits the stone: its land (well inside it), the right height above the sea, fairly
         // flat around, no lava, away from other stones and from the game's other locations.
         // Why spots were turned down, counted for the log (DebugLog), so a land with no stone can be explained.
-        enum Why { Building, Height, Land, NearStone, NearPlace, LandEdge, Slope, Lava, BigRock, Count }
+        enum Why { Building, Height, Land, NearStone, NearPlace, LandEdge, Slope, Lava, BigRock, Terraformed, Count }
         static readonly int[] why = new int[(int)Why.Count];
 
         static void ResetWhy() { System.Array.Clear(why, 0, why.Length); }
@@ -368,6 +479,18 @@ namespace StandingStonesOfValheim
             return true;
         }
 
+        // The ground here is worked out from the world's seed, which doesn't know what players dug or
+        // levelled. The game keeps that per zone; a spot whose ring reaches into such a zone is skipped.
+        static bool NearTerraformed(Index index, Vector3 p)
+        {
+            if (index.Terraformed.Count == 0) return false;
+            const float reach = 16f;
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dz = -1; dz <= 1; dz++)
+                    if (index.Terraformed.Contains(ZoneSystem.GetZone(p + new Vector3(dx * reach, 0f, dz * reach)))) return true;
+            return false;
+        }
+
         static float BigRockRadius(Stone stone)
         {
             return (stone.Biome & (Heightmap.Biome.AshLands | Heightmap.Biome.Mountain | Heightmap.Biome.DeepNorth)) != 0 ? 26f : 14f;
@@ -400,6 +523,7 @@ namespace StandingStonesOfValheim
                     bool blocked = false;
                     foreach (ZDO building in Near(index.Buildings, p, BuildingDistance)) { blocked = true; break; }
                     if (blocked) { No(Why.Building); continue; }
+                    if (NearTerraformed(index, p)) { No(Why.Terraformed); continue; }
                     float height;
                     if (!Suits(stone, p, stones, out height)) continue;
                     p.y = height;

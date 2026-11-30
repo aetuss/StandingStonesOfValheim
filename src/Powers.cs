@@ -47,9 +47,10 @@ namespace StandingStonesOfValheim
             return EnvMan.instance != null ? EnvMan.instance.GetDay() : 0;
         }
 
+        // Used on this very day of this world (a day from another world, or an older one, doesn't count).
         internal static bool UsedToday(Player player, string id)
         {
-            return StoneData.LastDaily(player, id) >= Today();
+            return StoneData.LastDaily(player, id) == Today();
         }
 
         internal static void RegisterEffects()
@@ -149,7 +150,8 @@ namespace StandingStonesOfValheim
 
             static void Postfix(Character __instance, HitData hit, bool __state)
             {
-                if (!__state || hit == null || __instance is Player || __instance.GetHealth() > 0f) return;
+                // Your own tamed animals don't count for Freyja's healing.
+                if (!__state || hit == null || __instance is Player || __instance.IsTamed() || __instance.GetHealth() > 0f) return;
                 KilledBy(hit.GetAttacker() as Player);
             }
         }
@@ -213,6 +215,7 @@ namespace StandingStonesOfValheim
             {
                 ZRoutedRpc.instance.Register(KillRpc, sender => HealIfBlessed());
                 Hints.RegisterRpcs();
+                Commands.RegisterRpcs();
             }
         }
 

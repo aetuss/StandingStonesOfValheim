@@ -11,6 +11,7 @@ namespace StandingStonesOfValheim
         {
             Heimdall.Tick();
             DailyPower.Tick();
+            EffectKeeper.Tick();
             AltarPanel.Tick();
             ExistingWorlds.Tick();
         }
@@ -46,10 +47,10 @@ namespace StandingStonesOfValheim
             HashSet<BaseAI> seen = new HashSet<BaseAI>();
             foreach (BaseAI ai in BaseAI.BaseAIInstances)
             {
-                if (ai == null || ai.GetTargetCreature() != player) continue;
+                if (ai == null || Vector3.Distance(ai.transform.position, player.transform.position) > range) continue;
                 Character character = ai.GetComponent<Character>();
                 if (character == null || character.IsDead() || character.IsTamed()) continue;
-                if (Vector3.Distance(ai.transform.position, player.transform.position) > range) continue;
+                if (!ComingFor(ai, character, player)) continue;
                 seen.Add(ai);
             }
             List<BaseAI> gone = new List<BaseAI>();
@@ -67,6 +68,17 @@ namespace StandingStonesOfValheim
                 pin.m_icon = Runes.Dot(); // before the map draws it (next frame)
                 pins[ai] = pin;
             }
+        }
+
+        // A creature's target is only known on the game that runs it (its owner). In multiplayer another
+        // player's game may run it; then the game only shares that it has a target: it counts as coming for
+        // this player if it's hostile to them and they are the player closest to it.
+        static bool ComingFor(BaseAI ai, Character character, Player player)
+        {
+            ZNetView view = ai.GetComponent<ZNetView>();
+            if (view == null || !view.IsValid()) return false;
+            if (view.IsOwner()) return ai.GetTargetCreature() == player;
+            return ai.HaveTarget() && BaseAI.IsEnemy(character, player) && Player.GetClosestPlayer(ai.transform.position, 200f) == player;
         }
 
         static void Clear()
@@ -93,13 +105,52 @@ namespace StandingStonesOfValheim
         internal static void Tick()
         {
             Player player = Player.m_localPlayer;
-            if (player == null || !Plugin.DailyKey.Value.IsDown()) return;
+            if (player == null || !Pressed(Plugin.DailyKey.Value)) return;
             bool altInShortcut = false;
             foreach (KeyCode modifier in Plugin.DailyKey.Value.Modifiers)
                 if (modifier == KeyCode.LeftAlt || modifier == KeyCode.RightAlt || modifier == KeyCode.AltGr) altInShortcut = true;
             if (!altInShortcut && (Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt) || Input.GetKey(KeyCode.AltGr))) return;
-            if (AltarPanel.IsOpen || player.IsDead() || !(bool)takeInput.Invoke(player, null)) return;
+            if (AltarPanel.IsOpen || player.IsDead() || (takeInput != null && !(bool)takeInput.Invoke(player, null))) return;
             Powers.CallDaily(player);
+        }
+
+        // The key went down now, with the shortcut's modifiers (if any) held. Unlike KeyboardShortcut.IsDown,
+        // other keys held at the same time (W while running, Shift, Space) don't stop it.
+        static bool Pressed(BepInEx.Configuration.KeyboardShortcut shortcut)
+        {
+            if (shortcut.MainKey == KeyCode.None || !Input.GetKeyDown(shortcut.MainKey)) return false;
+            foreach (KeyCode modifier in shortcut.Modifiers)
+                if (!Input.GetKey(modifier)) return false;
+            return true;
+        }
+    }
+
+    // Anything that clears a player's status effects in the middle of a game (another mod, a console
+    // command) would also take the chosen stone's effect off until the next respawn. Every two seconds the
+    // stone's effect (and Hel's mark) is put back if it's missing.
+    static class EffectKeeper
+    {
+        static float next;
+        static Player seen;
+
+        internal static void Tick()
+        {
+            Player player = Player.m_localPlayer;
+            if (player == null) return;
+            // A new player object (login, respawn): the game's own spawn puts the effects on first (with
+            // its messages); this only checks after that.
+            if (player != seen)
+            {
+                seen = player;
+                next = Time.time + 5f;
+            }
+            if (Time.time < next) return;
+            next = Time.time + 2f;
+            if (player.IsDead() || !StoneEffects.Ready) return;
+            Stone active = StoneData.Active(player);
+            if (active != null && !StoneEffects.LocalHas(active.Id) && StoneEffects.PutBack(player, active))
+                Plugin.Debug("The " + active.Id + " stone's effect was gone; put back");
+            HelMark.Refresh(player, false);
         }
     }
 
@@ -129,6 +180,24 @@ namespace StandingStonesOfValheim
                     Vector3 at = instance.m_position;
                     if (new Vector2(at.x - point.x, at.z - point.z).sqrMagnitude < radius * radius) { __result = true; return; }
                 }
+        }
+    }
+
+    // The stones are registered once per game start; a CopiesPerStone or StoneSpacing changed after that (in
+    // Configuration Manager) still counts for the next world made: the numbers are set again right before
+    // the game places a world's locations.
+    [HarmonyPatch(typeof(ZoneSystem), "GenerateLocationsIfNeeded")]
+    static class LocationSettings
+    {
+        static void Prefix(ZoneSystem __instance)
+        {
+            if (__instance.m_locations == null) return;
+            foreach (ZoneSystem.ZoneLocation location in __instance.m_locations)
+            {
+                if (location == null || Stone.ByLocation(location.m_prefabName) == null) continue;
+                location.m_quantity = Plugin.CopiesPerStone.Value;
+                location.m_minDistanceFromSimilar = Plugin.StoneSpacing.Value;
+            }
         }
     }
 

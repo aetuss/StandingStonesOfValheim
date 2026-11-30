@@ -12,7 +12,7 @@ Sixteen standing stones, one for each of sixteen gods, stand in the wilds of eve
 
 - **Read a stone** (E): the god's lore, the kind of stone, and what it does. The first touch marks it as found.
 - **Choose it** (Shift+E): it guides you from now on. Only one stone guides you at a time; choosing another is free, and you can change as often as you like. The chosen stone shows as a rune icon with your other effects; its tooltip (or the compendium's active effects) says what it does.
-- **Hints:** after you read a stone, its runes point towards the nearest stone you haven't found yet, in the same land if there's one left there (a direction and a rough distance, no map pin).
+- **Hints:** after you read a stone, its runes point towards the nearest stone of a god you haven't found yet, in the same land if there's one left there (a direction and a rough distance, no map pin).
 - **Rune altar:** once you've found a stone, you can build a rune altar at home (Hammer, Misc: 20 stone, 10 wood). Bind each stone you've found to it once, with an offering from that stone's land, and then choose any bound stone at the altar instead of travelling back to it.
 
 What you've found, bound and chosen belongs to your character, like your skills, and goes with you to other worlds.
@@ -42,7 +42,7 @@ The colour of a stone's runes tells its kind: **blue** path stones make a group 
 
 **Hel's mark:** if you die with Hel's stone chosen, her mark takes 25% of your max health and stamina. It lifts when you take your things back from your grave (the moment the game gives you Corpse Run), or after one in-game day. If no grave was made, there's no mark. It stays when you switch stones and over a logout.
 
-**Daily powers** come back on the next in-game day. The tooltip of a power stone says whether it's ready today.
+**Daily powers** come back on the next in-game day. The tooltip of a power stone says whether it's ready today. Each world keeps its own days: a power used in one world is ready in another, and Hel's mark stays in the world where you died.
 
 **The daily power key** is **H** by default. It does nothing while Alt is held (so Alt+H stays free for other mods) or while you type in chat or the console, or have a menu or your inventory open. Change it in the config or with Configuration Manager (`DailyPowerKey`).
 
@@ -69,7 +69,7 @@ Stones you haven't found never show at the altar.
 - **New world:** the stones are placed with everything else when the world is made.
 - **Existing world:** the first time the world loads with the mod, the server (or you, in single player) adds the stones it's missing, once. For each god, one stone goes into land you've already explored, so you can find stones right away; the rest go into land nobody has been to yet, and appear when somebody gets there. Nothing to do, no `genloc` needed.
 
-In explored land a stone only goes on open, fairly flat ground in its own land, away from water and lava, from the game's own places (dungeons, villages, ruins) and at least 50 m from anything players have built. Trees, bushes and rocks right inside its stone ring are cleared; nothing players built is ever touched. The world remembers that this was done, so it doesn't happen again. You can turn it off with `PlaceInExistingWorlds`.
+In explored land a stone only goes on open, fairly flat ground in its own land, away from water and lava, from the game's own places (dungeons, villages, ruins), from ground players have dug or levelled, and at least 50 m from anything players have built and from graves. Trees, bushes and rocks right inside its stone ring are cleared; nothing players built is ever touched. The world remembers that this was done, so it doesn't happen again. You can turn it off with `PlaceInExistingWorlds`.
 
 Stones stand on fairly flat, open ground: trees and rocks keep clear of them, and no stone stands near lava.
 
@@ -82,13 +82,15 @@ Stones stand on fairly flat, open ground: trees and rocks keep clear of them, an
 - `Stone - <god>`: every number of every stone (skill gain, bonuses, costs, durations).
 - `DebugLog`: writes how the stones were built and what happens with them to the BepInEx log.
 
-The server's settings (everything except the key and `DebugLog`) are sent to every player.
+The server's settings (everything except the key and `DebugLog`) are sent to every player. A changed `CopiesPerStone` or `StoneSpacing` counts for the next world made; for a world that already exists, run `ssov_placestones`.
 
 ## Console commands
 
-- `ssov_info`: which stones you've found, bound and chosen; and, as the host or in single player, how many of each stone this world has and how far the closest one is.
+- `ssov_info`: which stones you've found, bound and chosen; and, in single player, as the host or as a server admin, how many of each stone this world has and how far the closest one is.
 - `ssov_goto [stone]` (needs `devcommands`): teleports you to the closest stone of that god (for example `ssov_goto thor`), or without a name to the closest stone you haven't found.
-- `ssov_placestones` (needs `devcommands`, host or single player): adds the stones this world is missing now, the same way as on its first start with the mod (for example after raising `CopiesPerStone`).
+- `ssov_placestones` (needs `devcommands`; single player, the host or a server admin): adds the stones this world is missing now, the same way as on its first start with the mod (for example after raising `CopiesPerStone`).
+
+On a dedicated server these ask the server, which only answers players on its admin list.
 - `ssov_findall` / `ssov_reset` (need `devcommands`, for testing): your character finds every stone / forgets every stone.
 
 ## Translations
@@ -99,7 +101,7 @@ To change a text, or to add a language, put a file of your own in `BepInEx/confi
 
 ## Multiplayer
 
-**Note:** Multiplayer and dedicated servers haven't been tested yet. It's built to work there, but if something seems off, please report it on GitHub Issues.
+**Note:** Multiplayer and dedicated servers haven't been tested yet. It's built to work there (each player's stones, powers and Hel's mark are their own; where the stones are is asked from the server), but if something seems off, please report it on GitHub Issues.
 
 Install it on the server and on every player's game: the stones are part of the world, and everyone needs the mod to see them. Jötunn checks that everyone has the same version. Each player finds, binds and chooses their own stones.
 
