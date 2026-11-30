@@ -268,23 +268,26 @@ namespace StandingStonesOfValheim
                     Leaning("AxeBerzerkr", -0.4f, -1, 1.4f);
                     Lying("TrophyFenring", 0.2f, 1.1f, 1, 200f, 0.8f);
                     break;
+                // The four gods of 1.2.0: the game's things at their own size (or a little bigger), so they
+                // don't look like toys next to the pillar. Sizes below 0 are times the game's own size.
                 case "Idun": // the keeper of the apples of youth: her garden of berry bushes
-                    Prop(new[] { "BlueberryBush" }, -1.35f, 1.2f, -1, 0f, 1.5f, false);
-                    Prop(new[] { "RaspberryBush" }, 1.35f, 1.2f, -1, 70f, 1.5f, false);
-                    Prop(new[] { "CloudberryBush", "BlueberryBush" }, 0f, 1.7f, -1, 30f, 0.9f, false);
+                    Prop(new[] { "BlueberryBush" }, -1.5f, 1.3f, -1, 0f, -1.4f, Rest.Pivot);
+                    Prop(new[] { "RaspberryBush" }, 1.5f, 1.3f, -1, 70f, -1.4f, Rest.Pivot);
+                    Prop(new[] { "CloudberryBush", "BlueberryBush" }, 0f, 1.9f, -1, 30f, -1.4f, Rest.Pivot);
+                    Prop(new[] { "RaspberryBush" }, -0.8f, 1.3f, 1, 160f, -1.3f, Rest.Pivot);
                     break;
-                case "Mimir": // the well of wisdom, and the wise head
-                    Prop(new[] { "piece_cauldron" }, -1.1f, 1.3f, -1, 20f, 1.6f, false);
-                    Prop(new[] { "giant_skull", "TrophySkeleton" }, 1.1f, 1.3f, -1, 200f, 1.3f, false);
+                case "Mimir": // the well of wisdom (a simmering cauldron), and the wise head
+                    Prop(new[] { "piece_cauldron" }, -1.1f, 1.4f, -1, 20f, -1f, Rest.Pivot);
+                    Prop(new[] { "giant_skull", "TrophySkeleton" }, 1.2f, 1.3f, -1, 200f, 1.4f, Rest.Bottom);
                     break;
-                case "Hermod": // the messenger's road: a cart, and the head of a steed
-                    Prop(new[] { "Cart" }, 0f, 1.4f, -1, 90f, 2.6f, false);
-                    Prop(new[] { "TrophyLox" }, 0.3f, 1.1f, 1, 200f, 1f, true);
+                case "Hermod": // the messenger's road: a cart resting on its shafts, and the head of a steed
+                    Cart(0f, 1.6f, -1, 90f);
+                    Prop(new[] { "TrophyLox" }, 0.3f, 1.2f, 1, 200f, 1.1f, Rest.Bottom);
                     break;
-                case "Sigyn": // the bowl she holds over Loki, and the chains that bind him
-                    Prop(new[] { "piece_MeadCauldron", "piece_cauldron" }, -0.9f, 1.3f, -1, 30f, 1.4f, false);
-                    Prop(new[] { "Chain" }, 0.9f, 1.1f, -1, 40f, 0.9f, true);
-                    Prop(new[] { "Chain" }, 1.35f, 1.6f, -1, 150f, 0.7f, true);
+                case "Sigyn": // the bowl she holds over Loki (at work), and the chains that bind him
+                    Prop(new[] { "piece_MeadCauldron", "piece_cauldron" }, -0.9f, 1.4f, -1, 30f, -1f, Rest.Pivot);
+                    Prop(new[] { "Chain" }, 0.9f, 1.1f, -1, 40f, 0.9f, Rest.Lying);
+                    Prop(new[] { "Chain" }, 1.35f, 1.6f, -1, 150f, 0.7f, Rest.Lying);
                     break;
                 case "Njord":
                     Lying("FishingRod", 0.9f, 1f, -1, 30f, 1.8f);
@@ -310,23 +313,151 @@ namespace StandingStonesOfValheim
             modifier.m_paintType = TerrainModifier.PaintType.Dirt;
         }
 
-        // A thing scaled to the given size (bigger or smaller than the game's own), standing as it is or lying
-        // with its thinnest side down. When the stone loads it settles onto the ground (SettleOnGround), so
-        // it neither floats nor sinks whatever its mesh's pivot is.
-        static void Prop(string[] names, float x, float d, int side, float rotY, float size, bool lying)
+        // How a prop rests on the ground. Pivot: as the game plants it, its origin on the ground (bushes and
+        // building pieces: their foot goes a little into the soil). Bottom: its lowest point on the ground.
+        // Lying: its thinnest side down, its lowest point on the ground.
+        enum Rest { Pivot, Bottom, Lying }
+
+        // A thing at the given size: size > 0 is its largest extent in metres, size < 0 is times the game's own
+        // size. When the stone loads it settles onto the ground (SettleOnGround). Its distance steps (LODs)
+        // are taken off: made smaller than the game made it, it would vanish a few steps away.
+        static void Prop(string[] names, float x, float d, int side, float rotY, float size, Rest rest)
         {
-            GameObject go = Copy(names);
+            GameObject go = Copy(names, false);
             if (go == null) return;
+            Working(go);
+            Strip(go);
+            NoLod(go);
             Quaternion turn = Quaternion.Euler(0f, rotY, 0f);
-            if (lying) turn = turn * Quaternion.FromToRotation(Axis(Smallest(OwnBounds(go).size)), Vector3.up);
+            if (rest == Rest.Lying) turn = turn * Quaternion.FromToRotation(Axis(Smallest(OwnBounds(go).size)), Vector3.up);
             go.transform.localRotation = turn;
             Bounds b = LocalBounds(go);
             float extent = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
-            if (extent > 0.01f) go.transform.localScale = go.transform.localScale * (size / extent);
-            b = LocalBounds(go);
-            Move(go, b, new Vector3(x, 0f, side * (faceDepth + d)));
-            go.AddComponent<SettleOnGround>().m_sink = lying ? 0f : 0.03f * b.size.y;
-            Plugin.Debug("  " + go.name + (lying ? " lying" : " standing") + ", size " + b.size.ToString("F2"));
+            if (extent > 0.01f) go.transform.localScale = go.transform.localScale * (size > 0f ? size / extent : -size);
+            Place(go, x, side * (faceDepth + d), rest, size < 0f ? extent : 0f);
+        }
+
+        // Puts a prop down at (x, z) the way it rests, and has it settle onto the ground when the stone loads.
+        static void Place(GameObject go, float x, float z, Rest rest, float ownSize)
+        {
+            Bounds b = LocalBounds(go);
+            float sink = 0f;
+            if (rest == Rest.Pivot)
+            {
+                Vector3 p = go.transform.localPosition;
+                sink = 0.02f * b.size.y;
+                go.transform.localPosition = new Vector3(p.x + x - b.center.x, -sink, p.z + z - b.center.z);
+            }
+            else Move(go, b, new Vector3(x, 0f, z));
+            SettleOnGround settle = go.AddComponent<SettleOnGround>();
+            settle.m_sink = sink;
+            settle.m_byPivot = rest == Rest.Pivot;
+            Plugin.Debug("  " + go.name + " " + rest + ", size " + b.size.ToString("F2") + (ownSize > 0f ? " (the game's own: " + ownSize.ToString("F2") + ")" : ""));
+        }
+
+        // A crafting station looks at work: its fire (the cauldron's simmering pot) and its in-use parts.
+        static void Working(GameObject go)
+        {
+            CraftingStation station = go.GetComponent<CraftingStation>();
+            if (station == null) return;
+            if (station.m_haveFireObject != null) station.m_haveFireObject.SetActive(true);
+            if (station.m_inUseObject != null) station.m_inUseObject.SetActive(true);
+        }
+
+        // Only the nearest LOD's renderers are kept, drawn at every distance.
+        static void NoLod(GameObject go)
+        {
+            foreach (LODGroup group in go.GetComponentsInChildren<LODGroup>(true))
+            {
+                LOD[] lods = group.GetLODs();
+                HashSet<Renderer> keep = new HashSet<Renderer>();
+                if (lods.Length > 0)
+                    foreach (Renderer r in lods[0].renderers) if (r != null) keep.Add(r);
+                for (int i = 1; i < lods.Length; i++)
+                    foreach (Renderer r in lods[i].renderers)
+                        if (r != null && !keep.Contains(r)) r.enabled = false;
+                Object.DestroyImmediate(group);
+            }
+        }
+
+        // Hermod's cart at the game's own size, empty, parked the way a cart left alone rests: tipped forward
+        // on its wheels until its shafts lie on the ground. The tip angle is worked out from its parts: the
+        // wheels are the lowest part, the shafts the part reaching furthest out on the side of the hitch.
+        static void Cart(float x, float d, int side, float rotY)
+        {
+            GameObject go = Copy(new[] { "Cart" }, false);
+            if (go == null) return;
+            Vector3 hitch = Vector3.zero;
+            bool haveHitch = false;
+            Vagon vagon = go.GetComponent<Vagon>();
+            if (vagon != null)
+            {
+                if (vagon.m_loadVis != null)
+                    foreach (Vagon.LoadData load in vagon.m_loadVis)
+                        if (load.m_gameobject != null) load.m_gameobject.SetActive(false);
+                if (vagon.m_attachPoint != null)
+                {
+                    hitch = go.transform.InverseTransformPoint(vagon.m_attachPoint.position);
+                    haveHitch = true;
+                }
+            }
+            Strip(go);
+            NoLod(go);
+            float tilt = CartTilt(go, hitch, haveHitch);
+            go.transform.localRotation = Quaternion.Euler(0f, rotY, 0f) * Quaternion.Euler(tilt, 0f, 0f);
+            Place(go, x, side * (faceDepth + d), Rest.Bottom, 0f);
+            Plugin.Debug("  Cart tipped " + tilt.ToString("F1") + " degrees");
+        }
+
+        static float CartTilt(GameObject go, Vector3 hitch, bool haveHitch)
+        {
+            const float fallback = 14f;
+            // Each part's box corners, in the cart's own frame.
+            List<Vector3[]> parts = new List<Vector3[]>();
+            float low = float.MaxValue;
+            int wheel = -1;
+            foreach (MeshFilter filter in go.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (filter.sharedMesh == null || !ActiveBelow(filter.transform, go.transform)) continue;
+                Renderer renderer = filter.GetComponent<Renderer>();
+                if (renderer == null || !renderer.enabled) continue;
+                Bounds mb = filter.sharedMesh.bounds;
+                Vector3[] corners = new Vector3[8];
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 c = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    corners[i] = go.transform.InverseTransformPoint(filter.transform.TransformPoint(c));
+                    if (corners[i].y < low) { low = corners[i].y; wheel = parts.Count; }
+                }
+                parts.Add(corners);
+            }
+            float guess = haveHitch && hitch.z < 0f ? -fallback : fallback;
+            if (wheel < 0) return guess;
+            Bounds wb = new Bounds(parts[wheel][0], Vector3.zero);
+            foreach (Vector3 c in parts[wheel]) wb.Encapsulate(c);
+            if (wb.size.z > 1.5f) return guess; // the lowest part isn't a wheel
+            float axle = wb.center.z;
+            // The hitch side: where the attach point is, else the side reaching furthest.
+            float reachPlus = 0f, reachMinus = 0f;
+            foreach (Vector3[] corners in parts)
+                foreach (Vector3 c in corners) { reachPlus = Mathf.Max(reachPlus, c.z - axle); reachMinus = Mathf.Max(reachMinus, axle - c.z); }
+            float s = haveHitch && Mathf.Abs(hitch.z - axle) > 0.3f ? Mathf.Sign(hitch.z - axle) : reachPlus >= reachMinus ? 1f : -1f;
+            // Tipped towards that side, the first corner beyond the wheel to touch the ground.
+            float best = 90f;
+            float clear = wb.size.y * 0.5f + 0.1f;
+            for (int p = 0; p < parts.Count; p++)
+            {
+                if (p == wheel) continue;
+                foreach (Vector3 c in parts[p])
+                {
+                    float out_ = s * (c.z - axle);
+                    if (out_ < clear) continue;
+                    best = Mathf.Min(best, Mathf.Atan2(c.y - low, out_) * Mathf.Rad2Deg);
+                }
+            }
+            if (best < 3f || best > 35f) return fallback * s;
+            // A turn about x by a positive angle lowers +z.
+            return best * s;
         }
 
         // An item lying flat on the ground, its thinnest side down, at most maxSize across.
@@ -426,7 +557,7 @@ namespace StandingStonesOfValheim
         // A copy of the first of the candidates that exists, with every script and rigidbody taken off:
         // a static mesh with its collider. Made inside the inactive location container, so no script on it
         // ever wakes up.
-        static GameObject Copy(string[] candidates)
+        static GameObject Copy(string[] candidates, bool strip = true)
         {
             foreach (string name in candidates)
             {
@@ -436,7 +567,7 @@ namespace StandingStonesOfValheim
                 go.name = prefab.name;
                 go.transform.localPosition = Vector3.zero;
                 go.transform.localRotation = Quaternion.identity;
-                Strip(go);
+                if (strip) Strip(go);
                 return go;
             }
             Plugin.Debug("None of " + string.Join(", ", candidates) + " found");
@@ -573,15 +704,25 @@ namespace StandingStonesOfValheim
         }
     }
 
-    // A prop set down on the ground when the stone loads: once the levelled ground is in place, its lowest
-    // visible point is put on the ground (m_sink lower, so a bush's foot is in the soil, not on it).
+    // A prop set down on the ground when the stone loads, once the levelled ground is in place: its origin
+    // (m_byPivot, as the game plants bushes and building pieces) or else its lowest visible point is put on
+    // the ground, m_sink lower.
     class SettleOnGround : MonoBehaviour
     {
         public float m_sink;
+        public bool m_byPivot;
 
         System.Collections.IEnumerator Start()
         {
             yield return new WaitForSeconds(1.5f);
+            RaycastHit ground;
+            int mask = LayerMask.GetMask("terrain");
+            if (m_byPivot)
+            {
+                if (Physics.Raycast(transform.position + Vector3.up * 5f, Vector3.down, out ground, 15f, mask))
+                    transform.position += Vector3.up * (ground.point.y - m_sink - transform.position.y);
+                yield break;
+            }
             Bounds b = new Bounds();
             bool any = false;
             foreach (Renderer renderer in GetComponentsInChildren<Renderer>())
@@ -591,10 +732,9 @@ namespace StandingStonesOfValheim
                 else b.Encapsulate(renderer.bounds);
             }
             if (!any) yield break;
-            RaycastHit hit;
             Vector3 from = new Vector3(b.center.x, b.max.y + 5f, b.center.z);
-            if (Physics.Raycast(from, Vector3.down, out hit, b.size.y + 15f, LayerMask.GetMask("terrain")))
-                transform.position += Vector3.up * (hit.point.y - m_sink - b.min.y);
+            if (Physics.Raycast(from, Vector3.down, out ground, b.size.y + 15f, mask))
+                transform.position += Vector3.up * (ground.point.y - m_sink - b.min.y);
         }
     }
 
