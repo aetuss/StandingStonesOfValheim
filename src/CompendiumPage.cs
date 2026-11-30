@@ -1,0 +1,86 @@
+using System.Collections.Generic;
+using System.Text;
+using HarmonyLib;
+using UnityEngine;
+
+namespace StandingStonesOfValheim
+{
+    // A "Standing stones" page in the compendium, right under Active effects: the stones this character has
+    // found, the trials of the sleeping ones with how far along they are, the awake ones and whether they're
+    // bound to the altar, and the slots. Written anew each time the compendium opens, so it's always current;
+    // nothing is saved for it. It shows once the first stone is found.
+    [HarmonyPatch(typeof(TextsDialog), "UpdateTextsList")]
+    static class CompendiumPage
+    {
+        const string Header = "<color=#E8C66A>{0}</color>";
+
+        static void Postfix(List<TextsDialog.TextInfo> ___m_texts)
+        {
+            try { Add(___m_texts); }
+            catch (System.Exception e) { Plugin.Log.LogWarning("Compendium page left out: " + e.Message); }
+        }
+
+        static void Add(List<TextsDialog.TextInfo> texts)
+        {
+            Player player = Player.m_localPlayer;
+            if (player == null || texts == null || Localization.instance == null) return;
+            List<string> found = StoneData.Found(player);
+            if (found.Count == 0) return;
+
+            List<Stone> asleep = new List<Stone>(), awake = new List<Stone>();
+            foreach (Stone stone in Stone.All)
+            {
+                if (!found.Contains(stone.Id)) continue;
+                if (Trials.IsAwake(player, stone)) awake.Add(stone);
+                else asleep.Add(stone);
+            }
+
+            StringBuilder page = new StringBuilder();
+            page.Append(Texts.Get("ssov_page_found", (asleep.Count + awake.Count).ToString(), Stone.All.Length.ToString())).Append('\n');
+
+            // The slots: what guides you now, and how far the second slot is.
+            page.Append('\n').Append(string.Format(Header, Texts.Get("ssov_page_slots"))).Append('\n');
+            Stone first = StoneData.Active(player);
+            if (!SecondSlot.Enabled) page.Append(Texts.Get("ssov_page_chosen", NameOrEmpty(first))).Append('\n');
+            else
+            {
+                page.Append(Texts.Get("ssov_page_slot1", NameOrEmpty(first))).Append('\n');
+                if (SecondSlot.Counts(player)) page.Append(Texts.Get("ssov_page_slot2", NameOrEmpty(SecondSlot.Working(player)))).Append('\n');
+                page.Append(SecondSlot.StatusText(player)).Append('\n');
+            }
+
+            if (asleep.Count > 0)
+            {
+                page.Append('\n').Append(string.Format(Header, Texts.Get("ssov_page_asleep"))).Append('\n');
+                foreach (Stone stone in asleep)
+                    page.Append(Name(stone)).Append(": ").Append(Trials.Line(player, stone, true)).Append('\n');
+            }
+
+            if (awake.Count > 0)
+            {
+                page.Append('\n').Append(string.Format(Header, Texts.Get("ssov_page_awake"))).Append('\n');
+                foreach (Stone stone in awake)
+                    page.Append(Name(stone)).Append(": ").Append(Texts.Get(StoneData.HasBound(player, stone.Id) ? "ssov_page_bound" : "ssov_page_unbound")).Append('\n');
+            }
+
+            // Right under Active effects (the game puts that first), else at the top.
+            string effects = Localization.instance.Localize("$inventory_activeeffects");
+            int at = 0;
+            for (int i = 0; i < texts.Count; i++)
+                if (texts[i] != null && texts[i].m_topic == effects) { at = i + 1; break; }
+            texts.Insert(at, new TextsDialog.TextInfo(Texts.Get("ssov_page_title"), Localization.instance.Localize(page.ToString())));
+        }
+
+        // The stone's name in the colour of its kind, as on the altar.
+        static string Name(Stone stone)
+        {
+            string color = ColorUtility.ToHtmlStringRGB(Color.Lerp(stone.Glow, Color.white, 0.25f));
+            return "<color=#" + color + ">" + Localization.instance.Localize(stone.NameToken) + "</color>";
+        }
+
+        static string NameOrEmpty(Stone stone)
+        {
+            return stone != null ? Name(stone) : Texts.Get("ssov_page_empty");
+        }
+    }
+}

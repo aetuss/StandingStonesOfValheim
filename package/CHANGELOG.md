@@ -5,6 +5,7 @@
 - The daily power key (H) calls any power stone's power: Freyja's, Mimir's or Hermod's.
 - The gods' trials: the first touch of a stone gives you its god's trial (block 5 attacks for Tyr, a watch in the mountains at night for Heimdall, and so on). The stone sleeps until you pass it; stones you had already found are awake.
 - The second slot: bind 10 stones to your rune altar and beat Bonemass, and two stones of different kinds can guide you at once. The second one gives half of its benefits and its full cost. The altar has Slot 1 and Slot 2 buttons.
+- A "Standing stones" page in the compendium: your trials and how far along they are, your awake and bound stones, and your slots.
 - New config: `Trials`, `SecondSlot`, `SecondSlotBoundStones`, `SecondSlotBossKey`, `SecondSlotStrength`, `StonesOnMap`, `StonesOnMapDistance`. New test command: `ssov_awakeall`.
 
 ## 1.1.1
