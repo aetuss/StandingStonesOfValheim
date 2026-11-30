@@ -4,7 +4,7 @@ using UnityEngine;
 namespace StandingStonesOfValheim
 {
     // The Elder Futhark rune of each god's stone.
-    enum Rune { Tiwaz, Mannaz, Othala, Ingwaz, Eihwaz, Hagalaz, Berkano, Isa, Algiz, Thurisaz, Sowilo, Ansuz, Fehu, Kenaz, Uruz, Laguz }
+    enum Rune { Tiwaz, Mannaz, Othala, Ingwaz, Eihwaz, Hagalaz, Berkano, Isa, Algiz, Thurisaz, Sowilo, Ansuz, Fehu, Kenaz, Uruz, Laguz, Jera, Perthro, Raidho, Naudiz }
 
     // The runes are drawn in code as strokes: the HUD icon of the chosen stone (a dark stone with the rune
     // glowing in its colour) and the glowing rune carved on the pillar itself.
@@ -30,6 +30,10 @@ namespace StandingStonesOfValheim
                 case Rune.Fehu: return L(P(0.36f, 0.1f, 0.36f, 0.9f), P(0.36f, 0.6f, 0.72f, 0.86f), P(0.36f, 0.38f, 0.72f, 0.64f));
                 case Rune.Kenaz: return L(P(0.64f, 0.85f, 0.36f, 0.5f, 0.64f, 0.15f));
                 case Rune.Uruz: return L(P(0.3f, 0.1f, 0.3f, 0.9f, 0.7f, 0.66f, 0.7f, 0.1f));
+                case Rune.Jera: return L(P(0.46f, 0.88f, 0.24f, 0.66f, 0.46f, 0.44f), P(0.54f, 0.56f, 0.76f, 0.34f, 0.54f, 0.12f));
+                case Rune.Perthro: return L(P(0.32f, 0.1f, 0.32f, 0.9f), P(0.32f, 0.9f, 0.62f, 0.66f, 0.68f, 0.84f), P(0.32f, 0.1f, 0.62f, 0.34f, 0.68f, 0.16f));
+                case Rune.Raidho: return L(P(0.34f, 0.1f, 0.34f, 0.9f), P(0.34f, 0.9f, 0.66f, 0.72f, 0.34f, 0.54f, 0.68f, 0.1f));
+                case Rune.Naudiz: return L(P(0.5f, 0.1f, 0.5f, 0.9f), P(0.32f, 0.64f, 0.68f, 0.38f));
                 default: return L(P(0.42f, 0.1f, 0.42f, 0.9f, 0.7f, 0.64f)); // Laguz
             }
         }

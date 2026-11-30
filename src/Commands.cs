@@ -90,6 +90,7 @@ namespace StandingStonesOfValheim
                     StoneEffects.Apply(Player.m_localPlayer);
                     Trials.Reset();
                     StandingStone.HoverChanged();
+                    MapPins.Changed();
                     args.Context.AddString("Forgot every standing stone (and the second slot, the trials, the daily powers and Hel's mark).");
                 }, true);
 

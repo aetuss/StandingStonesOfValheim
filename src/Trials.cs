@@ -7,7 +7,8 @@ namespace StandingStonesOfValheim
     // The gods' trials. The first touch of a stone gives its trial; until the character passes it the stone
     // sleeps: it can't be chosen or bound. Every found stone's trial counts at once, wherever the character
     // is. Stones found before the trials came (1.2.0) are awake. TrialsOn turns them off.
-    enum TrialType { Block, Comfort, Foods, Trees, RangedKill, LowHealthKill, Poison, Freezing, Watch, Encumbered, CleanStreak, MagicKill, QuickKills, Backstab, NoShieldMeleeKill, Sail }
+    enum TrialType { Block, Comfort, Foods, Trees, RangedKill, LowHealthKill, Poison, Freezing, Watch, Encumbered, CleanStreak, MagicKill, QuickKills, Backstab, NoShieldMeleeKill, Sail,
+        Berries, Runestones, Running, Burning }
 
     class Trial
     {
@@ -40,7 +41,13 @@ namespace StandingStonesOfValheim
             { "Loki", new Trial(TrialType.Backstab, 1, 0) },
             { "Vidarr", new Trial(TrialType.NoShieldMeleeKill, 5, 5) },
             { "Njord", new Trial(TrialType.Sail, 1000, 1000) },
+            { "Idun", new Trial(TrialType.Berries, 5, 5) },  // a food can only be eaten again when it's half gone: 10 took too long
+            { "Mimir", new Trial(TrialType.Runestones, 3, 3) },
+            { "Hermod", new Trial(TrialType.Running, 500, 500) },
+            { "Sigyn", new Trial(TrialType.Burning, 15, 15) },
         };
+
+        static readonly string[] Berries = { "Raspberry", "Blueberries", "Cloudberry", "Vineberry" };
 
         internal static bool Enabled { get { return Plugin.TrialsOn.Value; } }
 
@@ -232,6 +239,9 @@ namespace StandingStonesOfValheim
 
         static readonly int poisonHash = "Poison".GetStableHashCode();
         static readonly int freezingHash = "Freezing".GetStableHashCode();
+        static readonly int burningHash = "Burning".GetStableHashCode();
+        static bool running;
+        static Vector3 lastRun;
         static bool poisoned;
         static Vector3 lastWalk, lastSail;
         static bool walking, sailing;
@@ -242,7 +252,7 @@ namespace StandingStonesOfValheim
             Player player = Player.m_localPlayer;
             if (player == null || !Enabled || player.IsDead() || player.IsTeleporting())
             {
-                poisoned = walking = sailing = false;
+                poisoned = walking = sailing = running = false;
                 if (player == null || (player.IsDead())) killTimes.Clear();
                 return;
             }
@@ -270,9 +280,25 @@ namespace StandingStonesOfValheim
                 Add(player, TrialType.Poison, 1f);
             }
 
-            // Skadi: freezing, held out.
+            // Skadi: freezing, held out. Sigyn: burning, held out.
             if (seman.HaveStatusEffect(freezingHash)) Add(player, TrialType.Freezing, dt);
             else Restart(player, TrialType.Freezing);
+            if (seman.HaveStatusEffect(burningHash)) Add(player, TrialType.Burning, dt);
+            else Restart(player, TrialType.Burning);
+
+            // Hermod: running on their own feet.
+            Vector3 now = player.transform.position;
+            if (player.IsRunning() && player.IsOnGround() && !player.IsAttached() && player.GetStandingOnShip() == null)
+            {
+                if (running)
+                {
+                    float step = new Vector2(now.x - lastRun.x, now.z - lastRun.z).magnitude;
+                    if (step < 5f) Add(player, TrialType.Running, step);
+                }
+                running = true;
+                lastRun = now;
+            }
+            else running = false;
 
             // Heimdall: a watch in the mountains at night (not in bed).
             if (EnvMan.IsNight() && player.GetCurrentBiome() == Heightmap.Biome.Mountain && !player.InBed()) Add(player, TrialType.Watch, dt);
@@ -310,6 +336,32 @@ namespace StandingStonesOfValheim
         }
 
         // ---- patches ----
+
+        // Idun: berries eaten.
+        [HarmonyPatch(typeof(Player), "EatFood")]
+        static class EatPatch
+        {
+            static void Postfix(Player __instance, ItemDrop.ItemData item, bool __result)
+            {
+                if (!__result || __instance != Player.m_localPlayer || item == null || item.m_dropPrefab == null) return;
+                if (System.Array.IndexOf(Berries, item.m_dropPrefab.name) >= 0) Add(__instance, TrialType.Berries, 1f);
+            }
+        }
+
+        // Mimir: the game's runestones read, each one once (by where it stands, kept with the character). The
+        // boss stones of the spawn circle are runestones to the game too; they don't count.
+        [HarmonyPatch(typeof(RuneStone), "Interact")]
+        static class RuneStonePatch
+        {
+            static void Postfix(RuneStone __instance, Humanoid character, bool hold)
+            {
+                Player player = character as Player;
+                if (hold || player == null || player != Player.m_localPlayer || __instance.GetComponent<BossStone>() != null) return;
+                if (OpenOf(player, TrialType.Runestones) == null) return;
+                Vector3 p = __instance.transform.position;
+                if (StoneData.AddRuneRead(player, Mathf.RoundToInt(p.x) + ":" + Mathf.RoundToInt(p.z))) Add(player, TrialType.Runestones, 1f);
+            }
+        }
 
         [HarmonyPatch(typeof(Humanoid), "BlockAttack")]
         static class BlockPatch

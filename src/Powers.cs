@@ -68,6 +68,12 @@ namespace StandingStonesOfValheim
             blessing.m_icon = Runes.Icon(freyja.Rune, new Color(1f, 0.55f, 0.7f), "FreyjaBlessing");
             ItemManager.Instance.AddStatusEffect(new CustomStatusEffect(blessing, false));
 
+            SE_Hermod hermod = ScriptableObject.CreateInstance<SE_Hermod>();
+            hermod.name = HermodName;
+            hermod.m_name = "$ssov_hermod_gift";
+            hermod.m_icon = Runes.Icon(Stone.Find(Hermod).Rune, new Color(0.55f, 0.85f, 1f), "HermodGift");
+            ItemManager.Instance.AddStatusEffect(new CustomStatusEffect(hermod, false));
+
             SE_HelMark mark = ScriptableObject.CreateInstance<SE_HelMark>();
             mark.name = HelMark.EffectName;
             mark.m_name = "$ssov_hel_mark";
@@ -178,25 +184,60 @@ namespace StandingStonesOfValheim
             return true;
         }
 
-        // Freyja: the daily power key calls her blessing.
+        internal const string Mimir = "Mimir";
+        internal const string Hermod = "Hermod";
+        internal const string HermodName = "SSoV_SE_HermodGift";
+        internal static int HermodHash { get { return HermodName.GetStableHashCode(); } }
+        static readonly string[] Called = { Freyja, Mimir, Hermod };
+        static readonly System.Reflection.MethodInfo explore = AccessTools.Method(typeof(Minimap), "Explore", new[] { typeof(Vector3), typeof(float) });
+
+        // The power stones whose power the daily power key calls (Baldr's comes by itself).
+        internal static bool IsCalled(string id)
+        {
+            return System.Array.IndexOf(Called, id) >= 0;
+        }
+
+        // The daily power key: calls the power of the chosen power stone (in either slot; two power stones
+        // can't be chosen together).
         internal static void CallDaily(Player player)
         {
-            // Freyja in either slot.
-            Stone active = Stone.Find(Freyja);
-            if (!StoneEffects.LocalHas(Freyja))
+            string id = null;
+            foreach (string called in Called)
+                if (StoneEffects.LocalHas(called)) { id = called; break; }
+            if (id == null)
             {
                 player.Message(MessageHud.MessageType.Center, "$ssov_no_power", 0, null);
                 return;
             }
-            if (UsedToday(player, Freyja))
+            Stone stone = Stone.Find(id);
+            if (UsedToday(player, id))
             {
-                player.Message(MessageHud.MessageType.Center, "$ssov_freyja_used", 0, null);
+                player.Message(MessageHud.MessageType.Center, id == Freyja ? Texts.Get("ssov_freyja_used") : Texts.Get("ssov_power_used", "$" + stone.Key + "_god"), 0, null);
                 return;
             }
-            StoneData.SetLastDaily(player, Freyja, Today());
-            StatusEffect blessing = player.GetSEMan().AddStatusEffect(BlessingHash, true, 0, 0f, 0);
-            if (blessing != null) blessing.m_ttl = active.V(2);
-            player.Message(MessageHud.MessageType.Center, "$ssov_freyja_called", 0, null);
+            // No map (a no-map world): Mimir has nothing to show, and the day's power isn't spent.
+            if (id == Mimir && (Minimap.instance == null || explore == null || (ZoneSystem.instance != null && ZoneSystem.instance.GetGlobalKey(GlobalKeys.NoMap))))
+            {
+                player.Message(MessageHud.MessageType.Center, Texts.Get("ssov_mimir_nomap"), 0, null);
+                return;
+            }
+            StoneData.SetLastDaily(player, id, Today());
+            switch (id)
+            {
+                case Freyja:
+                    StatusEffect blessing = player.GetSEMan().AddStatusEffect(BlessingHash, true, 0, 0f, 0);
+                    if (blessing != null) blessing.m_ttl = stone.V(2);
+                    break;
+                case Mimir:
+                    // The map opens around the player, as if they had walked it (the game redraws its fog).
+                    explore.Invoke(Minimap.instance, new object[] { player.transform.position, stone.V(0) });
+                    break;
+                case Hermod:
+                    StatusEffect gift = player.GetSEMan().AddStatusEffect(HermodHash, true, 0, 0f, 0);
+                    if (gift != null) gift.m_ttl = stone.V(1);
+                    break;
+            }
+            player.Message(MessageHud.MessageType.Center, "$" + stone.Key + "_called", 0, null);
             StoneEvents.PlayChooseEffect(player);
         }
 
@@ -278,6 +319,31 @@ namespace StandingStonesOfValheim
         public override string GetTooltipString()
         {
             return TooltipKey != null ? Texts.Get(TooltipKey) : base.GetTooltipString();
+        }
+    }
+
+    // Hermod's gift: running costs no stamina, and is faster, while it lasts.
+    class SE_Hermod : SE_Timed
+    {
+        public override string GetTooltipString()
+        {
+            return Texts.Get("ssov_hermod_gift_tooltip", Stone.Num(Stone.Find(Powers.Hermod).V(0)));
+        }
+
+        // Running costs nothing: after every effect has had its say (others may add to the cost after this one).
+        [HarmonyPatch(typeof(SEMan), "ModifyRunStaminaDrain")]
+        static class DrainPatch
+        {
+            static void Postfix(SEMan __instance, ref float drain)
+            {
+                if (__instance.HaveStatusEffect(Powers.HermodHash)) drain = 0f;
+            }
+        }
+
+        public override void ModifySpeed(float baseSpeed, ref float speed, Character character, Vector3 dir)
+        {
+            base.ModifySpeed(baseSpeed, ref speed, character, dir);
+            if (character != null && character.IsRunning()) speed += baseSpeed * Stone.Find(Powers.Hermod).P(0);
         }
     }
 

@@ -4,7 +4,7 @@
   "ssov_read": "Read",
   "ssov_choose": "Choose this stone",
   "ssov_is_chosen": "Your chosen stone",
-  "ssov_daily_key": "Call on her: {0}",
+  "ssov_daily_key": "Call with: {0}",
   "ssov_daily_ready": "Ready today.",
   "ssov_daily_used": "Used today. It returns tomorrow.",
   "ssov_no_power": "Your chosen stone has no power to call on.",
@@ -98,6 +98,16 @@
   "ssov_loki_trial": "Land a backstab on an enemy that hasn't noticed you",
   "ssov_vidarr_trial": "Kill {0} enemies in melee with no shield in hand",
   "ssov_njord_trial": "Sail {0} m on a ship you steer",
+  "ssov_idun_trial": "Eat berries {0} times (raspberries, blueberries, cloudberries or vineberries)",
+  "ssov_mimir_trial": "Read {0} different runestones",
+  "ssov_hermod_trial": "Run {0} m",
+  "ssov_sigyn_trial": "Hold out for {0} seconds while Burning",
+  "ssov_power_used": "{0} has helped you today. Call again tomorrow.",
+  "ssov_mimir_called": "You look into Mimir's well: the land around you opens on your map.",
+  "ssov_mimir_nomap": "There is no map in this world for Mimir to show.",
+  "ssov_hermod_called": "Hermod lends you his speed!",
+  "ssov_hermod_gift": "Speed",
+  "ssov_hermod_gift_tooltip": "Hermod's gift: running costs no stamina, and you run {0}% faster.",
 
   "ssov_tyr": "Tyr's Stone",
   "ssov_tyr_god": "Tyr",
@@ -178,5 +188,25 @@
   "ssov_njord": "Njord's Stone",
   "ssov_njord_god": "Njord",
   "ssov_njord_lore": "Lord of the wind and the shore,\nof ships and of the catch.\nHe calms the sea\nfor those who honour him.",
-  "ssov_njord_effect": "A ship you steer sails {0}% faster, and swimming costs {1}% less stamina."
+  "ssov_njord_effect": "A ship you steer sails {0}% faster, and swimming costs {1}% less stamina.",
+
+  "ssov_idun": "Idun's Stone",
+  "ssov_idun_god": "Idun",
+  "ssov_idun_lore": "She keeps the golden apples\nthat keep the gods young.\nEat, wanderer,\nand be a little less weary.",
+  "ssov_idun_effect": "Your stamina comes back {0}% faster.",
+
+  "ssov_mimir": "Mimir's Stone",
+  "ssov_mimir_god": "Mimir",
+  "ssov_mimir_lore": "His head speaks from the well\nwhere Odin gave an eye to drink.\nLook into it,\nand the land lies open.",
+  "ssov_mimir_effect": "Once a day, call on him: your map opens {0} m around you.",
+
+  "ssov_hermod": "Hermod's Stone",
+  "ssov_hermod_god": "Hermod",
+  "ssov_hermod_lore": "The swift son of Odin\nrode nine nights to Hel's gate\nand did not tire.\nRun, and do not tire.",
+  "ssov_hermod_effect": "Once a day, call on him: for {1} seconds running costs you no stamina, and you run {0}% faster.",
+
+  "ssov_sigyn": "Sigyn's Stone",
+  "ssov_sigyn_god": "Sigyn",
+  "ssov_sigyn_lore": "She holds the bowl\nover her bound husband\nso the venom won't burn him.\nShe stands in the fire for you too.",
+  "ssov_sigyn_effect": "Fire hurts you {0}% less."
 }

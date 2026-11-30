@@ -268,6 +268,25 @@ namespace StandingStonesOfValheim
                     Leaning("AxeBerzerkr", -0.4f, -1, 1.4f);
                     Lying("TrophyFenring", 0.2f, 1.1f, 1, 200f, 0.8f);
                     break;
+                case "Idun": // the keeper of the apples of youth: berry bushes and berries
+                    Standing("BlueberryBush", -1.2f, 1.3f, -1, 0f, 1.2f);
+                    Standing("RaspberryBush", 1.3f, 1.2f, -1, 70f, 1.2f);
+                    Lying("Blueberries", 0.3f, 1f, -1, 30f, 0.35f);
+                    Lying("Raspberry", -0.3f, 1.1f, -1, 120f, 0.35f);
+                    break;
+                case "Mimir": // the well of wisdom, and the wise head
+                    Standing("piece_cauldron", -1.1f, 1.3f, -1, 20f, 1.1f);
+                    Lying("TrophySkeleton", 0.9f, 1f, -1, 160f, 0.6f);
+                    break;
+                case "Hermod": // the messenger's ride and spear
+                    Lying("SaddleLox", -0.7f, 1.2f, -1, 40f, 1.3f);
+                    Leaning("SpearElderbark", 0.4f, -1, 1.8f);
+                    break;
+                case "Sigyn": // the bowl she holds over Loki
+                    Standing("Tankard", 0.8f, 1.1f, -1, 30f, 0.35f);
+                    Lying("Ooze", -0.8f, 1f, -1, 0f, 0.35f);
+                    Lying("Ooze", -1.1f, 1.3f, -1, 70f, 0.3f);
+                    break;
                 case "Njord":
                     Lying("FishingRod", 0.9f, 1f, -1, 30f, 1.8f);
                     Lying("Fish1", -1f, 1f, -1, 120f, 0.6f);

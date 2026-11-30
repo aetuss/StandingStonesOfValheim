@@ -55,8 +55,8 @@ namespace StandingStonesOfValheim
                     null, Admin()));
             SecondSlotOn = Config.Bind("3 - Trials and second slot", "SecondSlot", true,
                 new ConfigDescription("A second slot for a second stone (of another kind), opened by binding stones and beating a boss (below).", null, Admin()));
-            SecondSlotBound = Config.Bind("3 - Trials and second slot", "SecondSlotBoundStones", 8,
-                new ConfigDescription("How many stones must be bound to the rune altar to open the second slot.", new AcceptableValueRange<int>(0, 16), Admin()));
+            SecondSlotBound = Config.Bind("3 - Trials and second slot", "SecondSlotBoundStones", 10,
+                new ConfigDescription("How many stones must be bound to the rune altar to open the second slot.", new AcceptableValueRange<int>(0, 20), Admin()));
             SecondSlotBoss = Config.Bind("3 - Trials and second slot", "SecondSlotBossKey", "defeated_bonemass",
                 new ConfigDescription("The world key of the boss that must be beaten to open the second slot (defeated_eikthyr, defeated_gdking, defeated_bonemass, defeated_dragon, defeated_goblinking, defeated_queen, defeated_fader). Empty: no boss needed.",
                     null, Admin()));
@@ -66,9 +66,9 @@ namespace StandingStonesOfValheim
             MapPinsOn = Config.Bind("4 - Map", "StonesOnMap", true,
                 "A standing stone you've come near shows on your map with a white rune (like the game's traders), and stays there.");
             MapPinDistance = Config.Bind("4 - Map", "StonesOnMapDistance", 50f,
-                new ConfigDescription("How near (metres) you must come to a stone for it to show on your map.", new AcceptableValueRange<float>(10f, 300f)));
+                new ConfigDescription("How near (metres) you must come to a stone for it to show on your map.", new AcceptableValueRange<float>(10f, 100f)));
             DailyKey = Config.Bind("2 - Keys", "DailyPowerKey", new KeyboardShortcut(KeyCode.H),
-                "The key that calls your stone's daily power (Freyja's blessing). Ignored while Alt is held, so Alt+H stays free for other mods.");
+                "The key that calls your power stone's daily power (Freyja's, Mimir's or Hermod's). Ignored while Alt is held, so Alt+H stays free for other mods.");
             DebugLog = Config.Bind("9 - Debug", "DebugLog", false,
                 "Writes how the stones were built and where they are to the BepInEx log. Useful when reporting a problem.");
             Stone.BindConfig(Config);

@@ -93,7 +93,7 @@ namespace StandingStonesOfValheim
     }
 
     // The daily power key (H by default, rebindable): calls the chosen stone's power if it has one to call
-    // (Freyja's). Not while typing, in a menu or the inventory, and not with Alt held (other mods use
+    // (Freyja's, Mimir's, Hermod's). Not while typing, in a menu or the inventory, and not with Alt held (other mods use
     // Alt+H).
     static class DailyPower
     {

@@ -18,7 +18,9 @@ namespace StandingStonesOfValheim
     // When it's done a world key is set, so it doesn't run again.
     static class ExistingWorlds
     {
-        internal const string DoneKey = "standingstones_existing_v1";
+        // v2 (1.2.0): four more gods; a world that had its pass gets another for their stones (it only adds
+        // what's missing).
+        internal const string DoneKey = "standingstones_existing_v2";
         const float BuildingDistance = 50f;   // no stone this close to a player's piece
         const float RingClear = 5f;          // natural things inside this radius are removed
         const float NaturalScoreRadius = 12f;

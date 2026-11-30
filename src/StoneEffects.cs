@@ -42,6 +42,13 @@ namespace StandingStonesOfValheim
             if (StoneId == "Eir") regenMultiplier *= 1f + Stone.P(0);
         }
 
+        // Idun: stamina comes back faster.
+        public override void ModifyStaminaRegen(ref float staminaRegen)
+        {
+            base.ModifyStaminaRegen(ref staminaRegen);
+            if (StoneId == "Idun") staminaRegen *= 1f + Stone.P(0);
+        }
+
         public override void ModifyMaxCarryWeight(float baseLimit, ref float limit)
         {
             base.ModifyMaxCarryWeight(baseLimit, ref limit);
@@ -98,6 +105,30 @@ namespace StandingStonesOfValheim
         {
             base.ModifyDamageMods(ref modifiers);
             if (StoneId == "Skadi" && Stone.V(1) >= 0.5f) modifiers.Apply(frostResistant);
+            if (StoneId == "Sigyn")
+            {
+                HitData.DamageModifier fire = SigynFire(Stone.V(0));
+                if (fire != HitData.DamageModifier.Normal) modifiers.Apply(FireMods(fire));
+            }
+        }
+
+        static readonly Dictionary<HitData.DamageModifier, List<HitData.DamageModPair>> fireMods = new Dictionary<HitData.DamageModifier, List<HitData.DamageModPair>>();
+
+        static List<HitData.DamageModPair> FireMods(HitData.DamageModifier modifier)
+        {
+            List<HitData.DamageModPair> list;
+            if (!fireMods.TryGetValue(modifier, out list))
+                fireMods[modifier] = list = new List<HitData.DamageModPair> { new HitData.DamageModPair { m_type = HitData.DamageType.Fire, m_modifier = modifier } };
+            return list;
+        }
+
+        // Sigyn's percent as the game's steps (in the second slot, 50 becomes 25: slightly resistant).
+        static HitData.DamageModifier SigynFire(float percent)
+        {
+            if (percent >= 62.5f) return HitData.DamageModifier.VeryResistant;
+            if (percent >= 37.5f) return HitData.DamageModifier.Resistant;
+            if (percent >= 12.5f) return HitData.DamageModifier.SlightlyResistant;
+            return HitData.DamageModifier.Normal;
         }
     }
 

@@ -8,11 +8,12 @@ Requires [Jötunn](https://thunderstore.io/c/valheim/p/ValheimModding/Jotunn/) (
 
 ## What changes?
 
-Sixteen standing stones, one for each of sixteen gods, stand in the wilds of every new world. Each is a tall rune stone with the god's rune glowing on it, a ring of small stones around it and a few things that belong to the god, with a faint light at night. A world has two or three of each god's stone, in the land that fits it, so the stones come in the order you explore: the Meadows' stones on your first days, the Deep North's at the very end.
+Twenty standing stones, one for each of twenty gods, stand in the wilds of every new world. Each is a tall rune stone with the god's rune glowing on it, a ring of small stones around it and a few things that belong to the god, with a faint light at night. A world has two or three of each god's stone, in the land that fits it, so the stones come in the order you explore: the Meadows' stones on your first days, the Deep North's at the very end.
 
 - **Read a stone** (E): the god's lore, the kind of stone, and what it does. The first touch marks it as found and gives you the god's **trial** (below): the stone sleeps until you pass it.
 - **Choose it** (Shift+E): once it's awake, it guides you from now on. One stone guides you at a time (two, once you open the **second slot**, below); choosing another is free, and you can change as often as you like. The chosen stone shows as a rune icon with your other effects; its tooltip (or the compendium's active effects) says what it does.
 - **Hints:** after you read a stone, its runes point towards the nearest stone of a god you haven't found yet, in the same land if there's one left there (a direction and a rough distance, no map pin).
+- **On your map:** like the game's traders, a stone you come near (50 m) shows on your map with its rune in white, and stays there.
 - **Rune altar:** once you've found a stone, you can build a rune altar at home (Hammer, Misc: 20 stone, 10 wood). Bind each stone you've woken to it once, with an offering from that stone's land, and then choose any bound stone at the altar instead of travelling back to it.
 
 What you've found, bound and chosen belongs to your character, like your skills, and goes with you to other worlds.
@@ -28,15 +29,19 @@ The colour of a stone's runes tells its kind: **blue** path stones make a group 
 | Meadows | Frigg | bargain | food lasts 50% longer; you run 10% slower |
 | Black Forest | Freyr | path | Wood Cutting, Pickaxes, Fishing and Farming rise 25% faster |
 | Black Forest | Ullr | path | Bows, Crossbows and Sneak rise 25% faster |
+| Black Forest | Idun | blessing | stamina regenerates 25% faster |
 | Swamp | Hel | bargain | 40% more damage while your health is below 30%; Hel's mark (below) |
 | Swamp | Eir | blessing | health regenerates 50% faster |
+| Swamp | Mimir | power | once a day, press **H**: your map opens 300 m around you |
 | Mountain | Skadi | blessing | the cold and freezing hold you 50% less, and you are resistant to frost |
 | Mountain | Heimdall | blessing | enemies coming for you within 40 m show as red dots on your minimap |
 | Plains | Thor | blessing | +100 max carry weight |
 | Plains | Baldr | power | once a day, a blow that would kill you leaves you at 20% health, and nothing can hurt you for 3 seconds |
+| Plains | Hermod | power | once a day, press **H**: for 60 seconds running costs no stamina and you run 10% faster |
 | Mistlands | Odin | path | Elemental Magic and Blood Magic rise 25% faster |
 | Mistlands | Freyja | power | once a day, press **H**: for 60 seconds you deal 15% more damage and each kill gives back 10% of your health |
 | Ashlands | Loki | bargain | sneak attacks hit 50% harder, 50% quieter while sneaking; 20% less max health |
+| Ashlands | Sigyn | blessing | you are resistant to fire (fire hurts you 50% less) |
 | Deep North | Víðarr | bargain | melee attacks deal 20% more damage; your blocks are 50% weaker |
 | Any shore | Njord | blessing | a ship you steer sails 10% faster; swimming costs 50% less stamina |
 
@@ -44,7 +49,7 @@ The colour of a stone's runes tells its kind: **blue** path stones make a group 
 
 **Daily powers** come back on the next in-game day. The tooltip of a power stone says whether it's ready today. Each world keeps its own days: a power used in one world is ready in another, and Hel's mark stays in the world where you died.
 
-**The daily power key** is **H** by default. It does nothing while Alt is held (so Alt+H stays free for other mods) or while you type in chat or the console, or have a menu or your inventory open. Change it in the config or with Configuration Manager (`DailyPowerKey`).
+**The daily power key** is **H** by default: it calls the power of your chosen power stone (Freyja, Mimir or Hermod; Baldr's power comes by itself). It does nothing while Alt is held (so Alt+H stays free for other mods) or while you type in chat or the console, or have a menu or your inventory open. Change it in the config or with Configuration Manager (`DailyPowerKey`).
 
 Every number above can be changed in the config (see below).
 
@@ -70,12 +75,16 @@ The first time you touch a stone, its god gives you a trial. Until you pass it t
 | Loki | land a backstab on an enemy that hasn't noticed you |
 | Víðarr | kill 5 enemies in melee with no shield in hand |
 | Njord | sail 1000 m on a ship you steer |
+| Idun | eat berries 5 times (raspberries, blueberries, cloudberries or vineberries) |
+| Mimir | read 3 different runestones |
+| Hermod | run 500 m |
+| Sigyn | hold out for 15 seconds while Burning |
 
 Trials can be turned off in the config (`Trials`); then every stone you find is awake at once.
 
 ## The second slot
 
-Bind 8 stones to your rune altar and beat Bonemass, and a second slot opens: two stones guide you at the same time. It's your character's from then on, in every world. The altar shows how far you are from it.
+Bind 10 stones to your rune altar and beat Bonemass, and a second slot opens: two stones guide you at the same time. It's your character's from then on, in every world. The altar shows how far you are from it.
 
 - The two stones must be of **different kinds** (one path stone, one blessing stone, one bargain stone, one power stone: any two of these).
 - The stone in the second slot gives **half** of its benefits; its cost is in full. Its tooltip says so, and its numbers there are the halved ones.
@@ -102,7 +111,7 @@ Stones you haven't found never show at the altar.
 ## New worlds and existing worlds
 
 - **New world:** the stones are placed with everything else when the world is made.
-- **Existing world:** the first time the world loads with the mod, the server (or you, in single player) adds the stones it's missing, once. For each god, one stone goes into land you've already explored, so you can find stones right away; the rest go into land nobody has been to yet, and appear when somebody gets there. Nothing to do, no `genloc` needed.
+- **Existing world:** the first time the world loads with the mod, the server (or you, in single player) adds the stones it's missing, once. For each god, one stone goes into land you've already explored, so you can find stones right away; the rest go into land nobody has been to yet, and appear when somebody gets there. Nothing to do, no `genloc` needed. When an update brings new gods (1.2.0 brought four), their stones are added the same way the next time the world loads.
 
 In explored land a stone only goes on open, fairly flat ground in its own land, away from water and lava, from the game's own places (dungeons, villages, ruins), from ground players have dug or levelled, and at least 50 m from anything players have built and from graves. Trees, bushes and rocks right inside its stone ring are cleared; nothing players built is ever touched. The world remembers that this was done, so it doesn't happen again. You can turn it off with `PlaceInExistingWorlds`.
 
@@ -115,11 +124,12 @@ Stones stand on fairly flat, open ground: trees and rocks keep clear of them, an
 - `StoneSpacing` (default 400): the least distance in metres between any two stones.
 - `DailyPowerKey` (default H): the key that calls a power stone's power.
 - `Trials` (default on): stones sleep until you pass their god's trial.
-- `SecondSlot` (default on), `SecondSlotBoundStones` (default 8), `SecondSlotBossKey` (default `defeated_bonemass`, empty for no boss), `SecondSlotStrength` (default 50%): the second slot.
+- `SecondSlot` (default on), `SecondSlotBoundStones` (default 10), `SecondSlotBossKey` (default `defeated_bonemass`, empty for no boss), `SecondSlotStrength` (default 50%): the second slot.
+- `StonesOnMap` (default on), `StonesOnMapDistance` (default 50 m): stones you come near show on your map (your own setting, not the server's).
 - `Stone - <god>`: every number of every stone (skill gain, bonuses, costs, durations).
 - `DebugLog`: writes how the stones were built and what happens with them to the BepInEx log.
 
-The server's settings (everything except the key and `DebugLog`) are sent to every player. A changed `CopiesPerStone` or `StoneSpacing` counts for the next world made; for a world that already exists, run `ssov_placestones`.
+The server's settings (everything except the key, the map and `DebugLog`) are sent to every player. A changed `CopiesPerStone` or `StoneSpacing` counts for the next world made; for a world that already exists, run `ssov_placestones`.
 
 ## Console commands
 

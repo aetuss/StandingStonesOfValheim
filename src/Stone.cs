@@ -42,7 +42,7 @@ namespace StandingStonesOfValheim
         internal Offering(string item, int amount) { Item = item; Amount = amount; }
     }
 
-    // The sixteen standing stones, each a Norse god's, placed in the land of the game that fits it.
+    // The twenty standing stones, each a Norse god's, placed in the land of the game that fits it.
     class Stone
     {
         internal readonly string Id;            // also the location name: SSoV_<Id>
@@ -118,7 +118,7 @@ namespace StandingStonesOfValheim
             // Skadi without the frost resistance (FrostResistant = 0) has a text without it.
             string key = Id == "Skadi" && V(1) < 0.5f ? "ssov_skadi_effect_cold" : Key + "_effect";
             string text = Texts.Get(key, args);
-            if (Id == Powers.Freyja) text += "\n" + Texts.Get("ssov_daily_key", DailyPower.KeyText());
+            if (Powers.IsCalled(Id)) text += "\n" + Texts.Get("ssov_daily_key", DailyPower.KeyText());
             return text;
         }
 
@@ -192,6 +192,8 @@ namespace StandingStonesOfValheim
             new Stone("Ullr", StoneKind.Path, Heightmap.Biome.BlackForest, "ssov_land_blackforest", Rune.Eihwaz,
                 new[] { global::Skills.SkillType.Bows, global::Skills.SkillType.Crossbows, global::Skills.SkillType.Sneak },
                 new[] { Gain() }, Gift("Copper", 10, "TrollHide", 2)),
+            new Stone("Idun", StoneKind.Always, Heightmap.Biome.BlackForest, "ssov_land_blackforest", Rune.Jera, null,
+                new[] { new StoneValue("StaminaRegen", 25f, 300f, "How much faster your stamina comes back, in percent.") }, Gift("Copper", 10, "TrollHide", 2)),
             // Swamp
             new Stone("Hel", StoneKind.Cost, Heightmap.Biome.Swamp, "ssov_land_swamp", Rune.Hagalaz, null,
                 new[] { new StoneValue("LowHealthDamage", 40f, 300f, "How much more damage you deal while your health is low, in percent."),
@@ -200,6 +202,8 @@ namespace StandingStonesOfValheim
                 Gift("Iron", 10, "Guck", 5)),
             new Stone("Eir", StoneKind.Always, Heightmap.Biome.Swamp, "ssov_land_swamp", Rune.Berkano, null,
                 new[] { new StoneValue("HealthRegen", 50f, 300f, "How much faster your health comes back, in percent.") }, Gift("Iron", 10, "Guck", 5)),
+            new Stone("Mimir", StoneKind.Daily, Heightmap.Biome.Swamp, "ssov_land_swamp", Rune.Perthro, null,
+                new[] { new StoneValue("MapRadius", 300f, 2000f, "Once a day, the daily power key shows your map this far around you (metres).") }, Gift("Iron", 10, "Guck", 5)),
             // Mountain
             new Stone("Skadi", StoneKind.Always, Heightmap.Biome.Mountain, "ssov_land_mountain", Rune.Isa, null,
                 new[] { new StoneValue("ColdLess", 50f, 100f, "How much of the cold's and freezing's penalties it takes away, in percent."),
@@ -213,6 +217,10 @@ namespace StandingStonesOfValheim
             new Stone("Baldr", StoneKind.Daily, Heightmap.Biome.Plains, "ssov_land_plains", Rune.Sowilo, null,
                 new[] { new StoneValue("HealthLeft", 20f, 100f, "Once a day, a blow that would kill you leaves you with this much of your health (percent) instead."),
                         new StoneValue("UnharmedSeconds", 3f, 30f, "For how many seconds after that nothing can hurt you.") },
+                Gift("BlackMetal", 10, "LoxPelt", 2)),
+            new Stone("Hermod", StoneKind.Daily, Heightmap.Biome.Plains, "ssov_land_plains", Rune.Raidho, null,
+                new[] { new StoneValue("RunFaster", 10f, 100f, "Once a day, the daily power key: while it lasts, running costs no stamina and you run this much faster (percent)."),
+                        new StoneValue("Seconds", 60f, 600f, "How long his gift lasts.") },
                 Gift("BlackMetal", 10, "LoxPelt", 2)),
             // Mistlands
             new Stone("Odin", StoneKind.Path, Heightmap.Biome.Mistlands, "ssov_land_mistlands", Rune.Ansuz,
@@ -229,6 +237,9 @@ namespace StandingStonesOfValheim
                         new StoneValue("Quieter", 50f, 100f, "How much quieter you are while sneaking, in percent."),
                         new StoneValue("LessHealth", 20f, 90f, "The cost: how much less max health you have, in percent.", ValueRole.Cost) },
                 Gift("FlametalNew", 10, null, 0)), // the Ashlands' flametal ("Flametal" is the old Ancient Metal)
+            new Stone("Sigyn", StoneKind.Always, Heightmap.Biome.AshLands, "ssov_land_ashlands", Rune.Naudiz, null,
+                new[] { new StoneValue("FireResistance", 50f, 75f, "How much less fire damage you take, in percent: 25, 50 or 75 (the game's slightly resistant, resistant, very resistant; the nearest one counts).") },
+                Gift("FlametalNew", 10, null, 0)),
             // Deep North
             new Stone("Vidarr", StoneKind.Cost, Heightmap.Biome.DeepNorth, "ssov_land_deepnorth", Rune.Uruz, null,
                 new[] { new StoneValue("MeleeDamage", 20f, 300f, "How much more damage your melee attacks deal, in percent."),

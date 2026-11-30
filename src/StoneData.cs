@@ -156,6 +156,17 @@ namespace StandingStonesOfValheim
             Set(player, key + World(), value);
         }
 
+        // Mimir's trial: the game's runestones this character has read in this world ("x:z;..."). true if new.
+        const string RunesKey = "SSoV_Runes";
+
+        internal static bool AddRuneRead(Player player, string at)
+        {
+            string list = Get(player, RunesKey + World());
+            if ((";" + list + ";").Contains(";" + at + ";")) return false;
+            Set(player, RunesKey + World(), list.Length == 0 ? at : list + ";" + at);
+            return true;
+        }
+
         // The stones this character has come near in this world, for the map: "Tyr:120:-340;Hel:...".
         const string SeenKey = "SSoV_Seen";
 
