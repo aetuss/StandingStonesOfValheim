@@ -69,7 +69,7 @@ namespace StandingStonesOfValheim
         {
             if (!Enabled || player == null) return "";
             if (StoneData.Slot2Open(player)) return Texts.Get("ssov_slot2_open", Mathf.RoundToInt(Strength * 100f).ToString());
-            string boss = BossKey.Length == 0 ? "" : " " + Texts.Get(BossDown() ? "ssov_slot2_boss_done" : "ssov_slot2_boss_todo", BossToken());
+            string boss = BossKey.Length == 0 ? "" : " " + Texts.Get(BossDown() ? "ssov_slot2_boss_done" : "ssov_slot2_boss_todo", Texts.EachWordCapital(Localization.instance.Localize(BossToken())));
             return Texts.Get("ssov_slot2_locked", Mathf.Min(StoneData.Bound(player).Count, Plugin.SecondSlotBound.Value).ToString(), Plugin.SecondSlotBound.Value.ToString()) + boss;
         }
 

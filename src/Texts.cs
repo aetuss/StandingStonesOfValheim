@@ -68,6 +68,19 @@ namespace StandingStonesOfValheim
             return text;
         }
 
+        // A name with each word starting in a capital, as a name stands in a sentence ("Kemik Yığını"; the
+        // game's Turkish has "Kemik yığını"). Turkish capitals for Turkish (i -> İ).
+        internal static string EachWordCapital(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return name;
+            System.Globalization.CultureInfo culture = Localization.instance != null && Localization.instance.GetSelectedLanguage() == "Turkish"
+                ? new System.Globalization.CultureInfo("tr-TR") : System.Globalization.CultureInfo.InvariantCulture;
+            char[] chars = name.ToCharArray();
+            for (int i = 0; i < chars.Length; i++)
+                if (char.IsLetter(chars[i]) && (i == 0 || chars[i - 1] == ' ')) chars[i] = char.ToUpper(chars[i], culture);
+            return new string(chars);
+        }
+
         // "10 Wood": an amount of an item.
         internal static string Amount(int amount, string itemToken)
         {

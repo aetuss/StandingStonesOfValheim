@@ -65,7 +65,7 @@
   "ssov_same_kind": "{0} is of the same kind. Two stones of one kind can't guide you together.",
   "ssov_slot2_unlocked": "The runes open a second path: you can now choose two stones of different kinds.",
   "ssov_slot2_open": "Second slot open: the stone in it gives {0}% of its benefits, and takes its cost in full.",
-  "ssov_slot2_locked": "Second slot: {0}/{1} stones bound.",
+  "ssov_slot2_locked": "Bind {1} stones to your altar to open the second slot ({0}/{1}).",
   "ssov_slot2_boss_done": "{0} is beaten.",
   "ssov_slot2_boss_todo": "{0} must still be beaten.",
   "ssov_slot2_note": "Second slot: the benefits above are at {0}%.",
