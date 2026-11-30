@@ -109,24 +109,15 @@ namespace StandingStonesOfValheim
         internal static void Tick()
         {
             Player player = Player.m_localPlayer;
-            if (player == null) return;
-            if (!PadPressed())
-            {
-                if (!Pressed(Plugin.DailyKey.Value)) return;
-                bool altInShortcut = false;
-                foreach (KeyCode modifier in Plugin.DailyKey.Value.Modifiers)
-                    if (modifier == KeyCode.LeftAlt || modifier == KeyCode.RightAlt || modifier == KeyCode.AltGr) altInShortcut = true;
-                if (!altInShortcut && (Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt) || Input.GetKey(KeyCode.AltGr))) return;
-            }
+            if (player == null || !Pressed(Plugin.DailyKey.Value)) return;
+            // (No gamepad button: every free-looking pad combination is already one of the game's own, e.g. the
+            // alternate button with the Forsaken power button is its camera zoom-out in the classic layout.)
+            bool altInShortcut = false;
+            foreach (KeyCode modifier in Plugin.DailyKey.Value.Modifiers)
+                if (modifier == KeyCode.LeftAlt || modifier == KeyCode.RightAlt || modifier == KeyCode.AltGr) altInShortcut = true;
+            if (!altInShortcut && (Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt) || Input.GetKey(KeyCode.AltGr))) return;
             if (AltarPanel.IsOpen || player.IsDead() || (takeInput != null && !(bool)takeInput.Invoke(player, null))) return;
             Powers.CallDaily(player);
-        }
-
-        // On a gamepad: the Forsaken power button with the alternate-actions button held. The game itself
-        // skips its Forsaken power while that button is held (Player.Update), so the two don't clash.
-        static bool PadPressed()
-        {
-            return ZInput.IsGamepadActive() && ZInput.GetButton("JoyAltKeys") && ZInput.GetButtonDown("JoyGP");
         }
 
         // The key went down now, with the shortcut's modifiers (if any) held. Unlike KeyboardShortcut.IsDown,

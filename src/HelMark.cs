@@ -25,11 +25,6 @@ namespace StandingStonesOfValheim
             return StoneData.MarkUntil(player) > Now();
         }
 
-        internal static double SecondsLeft(Player player)
-        {
-            return StoneData.MarkUntil(player) - Now();
-        }
-
         // The mark's icon is on the player while the mark lasts (and comes back after a logout).
         internal static void Refresh(Player player, bool tell)
         {

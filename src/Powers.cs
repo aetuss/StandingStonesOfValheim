@@ -188,6 +188,17 @@ namespace StandingStonesOfValheim
             if (tameable == null || ai == null || tameable.m_levelUpOwnerSkill == Skills.SkillType.None) return null;
             GameObject target = ai.GetFollowTarget();
             Player owner = target != null ? target.GetComponent<Player>() : null;
+            // The follow target is only known on the game that runs the summon. Elsewhere (another player's
+            // game runs the creature it killed) the summon's saved follow name tells, as the game reads it
+            // back itself (Tameable.UpdateSavedFollowTarget).
+            if (owner == null)
+            {
+                ZNetView view = attacker.GetComponent<ZNetView>();
+                string name = view != null && view.IsValid() ? view.GetZDO().GetString(ZDOVars.s_follow, "") : "";
+                if (name.Length > 0)
+                    foreach (Player player in Player.GetAllPlayers())
+                        if (player.GetPlayerName() == name) { owner = player; break; }
+            }
             if (owner != null) skill = tameable.m_levelUpOwnerSkill;
             return owner;
         }

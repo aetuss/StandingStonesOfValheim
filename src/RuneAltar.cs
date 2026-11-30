@@ -192,6 +192,7 @@ namespace StandingStonesOfValheim
         {
             altarAt = at;
             openedAt = Time.time;
+            padRow = 0;
             status = "";
             Build(player);
         }
@@ -224,19 +225,25 @@ namespace StandingStonesOfValheim
                 Close();
                 return;
             }
-            SelectForPad();
+            // Not in the first moments: the press that opened the window mustn't also press a button (Bind
+            // takes the offering).
+            if (settled) SelectForPad();
         }
 
         // On a gamepad a button must be selected to move between them (the stick or the d-pad) and press one
-        // (A): the first one that's shown, if none is.
+        // (A): if none is, the first one shown from the row last pressed on (so after a press that hides its
+        // button the selection stays there, not back at the top).
+        static int padRow;
+
         static void SelectForPad()
         {
             UnityEngine.EventSystems.EventSystem events = UnityEngine.EventSystems.EventSystem.current;
             if (events == null || !ZInput.IsGamepadActive()) return;
             GameObject selected = events.currentSelectedGameObject;
             if (selected != null && selected.activeInHierarchy && selected.transform.IsChildOf(panel.transform)) return;
-            foreach (Row row in rows)
+            for (int n = 0; n < rows.Count; n++)
             {
+                Row row = rows[(padRow + n) % rows.Count];
                 if (row.Button.activeSelf) { events.SetSelectedGameObject(row.Button); return; }
                 if (row.Button2.activeSelf) { events.SetSelectedGameObject(row.Button2); return; }
             }
@@ -313,6 +320,7 @@ namespace StandingStonesOfValheim
         {
             Player player = Player.m_localPlayer;
             if (player == null || panel == null || !Trials.IsAwake(player, row.Stone)) return;
+            padRow = Mathf.Max(0, rows.IndexOf(row));
             if (StoneData.HasBound(player, row.Stone.Id))
             {
                 string text;

@@ -124,7 +124,7 @@ namespace StandingStonesOfValheim
             return text;
         }
 
-        static readonly System.Text.RegularExpressions.Regex percent = new System.Text.RegularExpressions.Regex(@"(%[\d.,]+|[\d.,]+%) ");
+        static readonly System.Text.RegularExpressions.Regex percent = new System.Text.RegularExpressions.Regex(@"(%\d+(?:[.,]\d+)?|\d+(?:[.,]\d+)?%) "); // "%12,5 " / "12.5% ", not "%5, "
 
         // A percent stays on the line with the word after it ("%5 daha hızlı" never breaks after "%5").
         internal static string KeepTogether(string text)

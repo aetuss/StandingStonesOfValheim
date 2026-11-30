@@ -50,8 +50,7 @@ The colour of a stone's runes tells its kind: **blue** path stones make a group 
 
 **Daily powers** come back on the next in-game day. The tooltip of a power stone says whether it's ready today. Each world keeps its own days: a power used in one world is ready in another, and Hel's mark stays in the world where you died.
 
-**The daily power key** is **H** by default: it calls the power of your chosen power stone (Freyja, Mimir or Hermod; Baldr's power comes by itself). It does nothing while Alt is held (so Alt+H stays free for other mods) or while you type in chat or the console, or have a menu or your inventory open. Change it in the config or with Configuration Manager (`DailyPowerKey`). On a gamepad, hold the button for alternate actions and press the Forsaken power button.
-
+**The daily power key** is **H** by default: it calls the power of your chosen power stone (Freyja, Mimir or Hermod; Baldr's power comes by itself). It does nothing while Alt is held (so Alt+H stays free for other mods) or while you type in chat or the console, or have a menu or your inventory open. Change it in the config or with Configuration Manager (`DailyPowerKey`).
 Every number above can be changed in the config (see below).
 
 ## The gods' trials
