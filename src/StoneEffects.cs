@@ -39,14 +39,15 @@ namespace StandingStonesOfValheim
         public override void ModifyHealthRegen(ref float regenMultiplier)
         {
             base.ModifyHealthRegen(ref regenMultiplier);
-            if (StoneId == "Eir") regenMultiplier *= 1f + Stone.P(0);
+            // Added, like the game adds its own regen bonuses (so the order of the effects doesn't matter).
+            if (StoneId == "Eir") regenMultiplier += Stone.P(0);
         }
 
         // Idun: stamina comes back faster.
         public override void ModifyStaminaRegen(ref float staminaRegen)
         {
             base.ModifyStaminaRegen(ref staminaRegen);
-            if (StoneId == "Idun") staminaRegen *= 1f + Stone.P(0);
+            if (StoneId == "Idun") staminaRegen += Stone.P(0); // added, like the game's own regen bonuses
         }
 
         public override void ModifyMaxCarryWeight(float baseLimit, ref float limit)
@@ -122,6 +123,18 @@ namespace StandingStonesOfValheim
             return list;
         }
 
+        // What that step takes off fire's damage, in percent (for the texts).
+        internal static float SigynShown(float percent)
+        {
+            switch (SigynFire(percent))
+            {
+                case HitData.DamageModifier.VeryResistant: return 75f;
+                case HitData.DamageModifier.Resistant: return 50f;
+                case HitData.DamageModifier.SlightlyResistant: return 25f;
+                default: return 0f;
+            }
+        }
+
         // Sigyn's percent as the game's steps (in the second slot, 50 becomes 25: slightly resistant).
         static HitData.DamageModifier SigynFire(float percent)
         {
@@ -174,6 +187,20 @@ namespace StandingStonesOfValheim
                 else if (!has && wanted) seman.AddStatusEffect(hash, false, 0, 0f, 0);
             }
             Powers.OnStoneChanged(player);
+        }
+
+        // A stone's effect is on the player that's in neither working slot.
+        internal static bool HasUnwanted(Player player)
+        {
+            SEMan seman = player.GetSEMan();
+            Stone active = StoneData.Active(player);
+            Stone second = SecondSlot.Working(player);
+            foreach (Stone stone in Stone.All)
+            {
+                int hash;
+                if (stone != active && stone != second && hashes.TryGetValue(stone.Id, out hash) && seman.HaveStatusEffect(hash)) return true;
+            }
+            return false;
         }
 
         // Only adds the chosen stone's effect again (Apply also resets the cold for Skadi, not wanted here).

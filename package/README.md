@@ -50,7 +50,7 @@ The colour of a stone's runes tells its kind: **blue** path stones make a group 
 
 **Daily powers** come back on the next in-game day. The tooltip of a power stone says whether it's ready today. Each world keeps its own days: a power used in one world is ready in another, and Hel's mark stays in the world where you died.
 
-**The daily power key** is **H** by default: it calls the power of your chosen power stone (Freyja, Mimir or Hermod; Baldr's power comes by itself). It does nothing while Alt is held (so Alt+H stays free for other mods) or while you type in chat or the console, or have a menu or your inventory open. Change it in the config or with Configuration Manager (`DailyPowerKey`).
+**The daily power key** is **H** by default: it calls the power of your chosen power stone (Freyja, Mimir or Hermod; Baldr's power comes by itself). It does nothing while Alt is held (so Alt+H stays free for other mods) or while you type in chat or the console, or have a menu or your inventory open. Change it in the config or with Configuration Manager (`DailyPowerKey`). On a gamepad, hold the button for alternate actions and press the Forsaken power button.
 
 Every number above can be changed in the config (see below).
 
@@ -62,7 +62,7 @@ The first time you touch a stone, its god gives you a trial. Until you pass it t
 |---|---|
 | Tyr | block 5 attacks with a shield or a weapon |
 | Bragi | become Rested with a comfort of 5 or more |
-| Frigg | have 3 different foods in you at once |
+| Frigg | have 3 different foods active at once |
 | Freyr | fell 10 trees |
 | Ullr | kill a creature with a bow or crossbow from 30 m away or more |
 | Hel | kill an enemy while your health is below 30% |
@@ -138,8 +138,9 @@ The server's settings (everything except the key, the map and `DebugLog`) are se
 - `ssov_goto [stone]` (needs `devcommands`): teleports you to the closest stone of that god (for example `ssov_goto thor`), or without a name to the closest stone you haven't found.
 - `ssov_placestones` (needs `devcommands`; single player, the host or a server admin): adds the stones this world is missing now, the same way as on its first start with the mod (for example after raising `CopiesPerStone`).
 
-On a dedicated server these ask the server, which only answers players on its admin list.
 - `ssov_findall` / `ssov_awakeall` / `ssov_reset` (need `devcommands`, for testing): your character finds every stone (their trials open) / passes the trials of every stone found / forgets every stone, trial and slot.
+
+On a dedicated server `ssov_info`, `ssov_goto` and `ssov_placestones` ask the server, which only answers players on its admin list.
 
 ## Translations
 

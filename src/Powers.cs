@@ -15,13 +15,12 @@ namespace StandingStonesOfValheim
         internal const string BaldrWardName = "SSoV_SE_BaldrWard";
         internal const string BlessingName = "SSoV_SE_FreyjaBlessing";
 
-        internal static int BaldrWardHash { get { return BaldrWardName.GetStableHashCode(); } }
-        internal static int BlessingHash { get { return BlessingName.GetStableHashCode(); } }
+        internal static readonly int BaldrWardHash = BaldrWardName.GetStableHashCode();
+        internal static readonly int BlessingHash = BlessingName.GetStableHashCode();
         static readonly int coldHash = "Cold".GetStableHashCode();
         static readonly int freezingHash = "Freezing".GetStableHashCode();
         static readonly int corpseRunHash = "CorpseRun".GetStableHashCode();
 
-        static readonly System.Reflection.FieldInfo seCharacter = AccessTools.Field(typeof(SEMan), "m_character");
 
         internal static bool IsMelee(Skills.SkillType skill)
         {
@@ -97,7 +96,14 @@ namespace StandingStonesOfValheim
         static void Soften(StatusEffect effect)
         {
             SE_Stats stats = effect as SE_Stats;
-            if (stats == null || !softened.Add(effect)) return;
+            if (stats == null) return;
+            // Copies of the cold that are off the player again are forgotten (the list would grow all game).
+            if (softened.Count > 8 && effect.m_character != null)
+            {
+                List<StatusEffect> on = effect.m_character.GetSEMan().GetStatusEffects();
+                softened.RemoveWhere(e => e == null || !on.Contains(e));
+            }
+            if (!softened.Add(effect)) return;
             float k = Stone.Find("Skadi").P(0);
             Plugin.Debug("Skadi softens " + effect.name + ": health regen " + stats.m_healthRegenMultiplier + ", stamina regen " + stats.m_staminaRegenMultiplier +
                 ", eitr regen " + stats.m_eitrRegenMultiplier + ", health per tick " + stats.m_healthPerTick + ", speed " + stats.m_speedModifier);
@@ -114,9 +120,9 @@ namespace StandingStonesOfValheim
         [HarmonyPatch(typeof(SEMan), "Internal_AddStatusEffect")]
         static class AddEffectPatch
         {
-            static void Postfix(SEMan __instance, int nameHash, StatusEffect __result)
+            static void Postfix(Character ___m_character, int nameHash, StatusEffect __result)
             {
-                if (__result == null || Player.m_localPlayer == null || seCharacter.GetValue(__instance) as Player != Player.m_localPlayer) return;
+                if (__result == null || Player.m_localPlayer == null || ___m_character != Player.m_localPlayer) return;
                 if (nameHash == corpseRunHash) HelMark.Lift(Player.m_localPlayer);
                 else if ((nameHash == coldHash || nameHash == freezingHash) && StoneEffects.LocalHas("Skadi")) Soften(__result);
             }
@@ -162,10 +168,28 @@ namespace StandingStonesOfValheim
                 Skills.SkillType skill = hit.m_skill;
                 // Finished by burning or poison (no attacker): the player who hit it last.
                 if (attacker == null) killer = Trials.LastHitter(__instance, out skill);
+                // Killed by a summon (Dead Raiser's skeletons, the Staff of the Wild's roots): its summoner's kill.
+                else if (killer == null) killer = Summoner(attacker, out skill);
                 if (killer == null) return;
                 // What the trials need to know of the kill, worked out here (where the creature is).
                 TrialEvents.Send(killer, TrialEvents.Kill, (int)skill, Vector3.Distance(killer.transform.position, __instance.transform.position));
             }
+        }
+
+        // A summon's summoner, by the game's own rule for what a summon's fights teach its owner
+        // (Character.RaiseSkill): a tamed creature with an owner skill, following a player. Tamed animals
+        // (wolves, boars, lox) have no owner skill and stay out.
+        internal static Player Summoner(Character attacker, out Skills.SkillType skill)
+        {
+            skill = Skills.SkillType.None;
+            if (attacker == null || !attacker.IsTamed()) return null;
+            Tameable tameable = attacker.GetComponent<Tameable>();
+            MonsterAI ai = attacker.GetComponent<MonsterAI>();
+            if (tameable == null || ai == null || tameable.m_levelUpOwnerSkill == Skills.SkillType.None) return null;
+            GameObject target = ai.GetFollowTarget();
+            Player owner = target != null ? target.GetComponent<Player>() : null;
+            if (owner != null) skill = tameable.m_levelUpOwnerSkill;
+            return owner;
         }
 
         static bool BaldrSaves(Player player, HitData hit)
@@ -187,7 +211,7 @@ namespace StandingStonesOfValheim
         internal const string Mimir = "Mimir";
         internal const string Hermod = "Hermod";
         internal const string HermodName = "SSoV_SE_HermodGift";
-        internal static int HermodHash { get { return HermodName.GetStableHashCode(); } }
+        internal static readonly int HermodHash = HermodName.GetStableHashCode();
         static readonly string[] Called = { Freyja, Mimir, Hermod };
         static readonly System.Reflection.MethodInfo explore = AccessTools.Method(typeof(Minimap), "Explore", new[] { typeof(Vector3), typeof(float) });
 
@@ -225,16 +249,27 @@ namespace StandingStonesOfValheim
             switch (id)
             {
                 case Freyja:
-                    StatusEffect blessing = player.GetSEMan().AddStatusEffect(BlessingHash, true, 0, 0f, 0);
-                    if (blessing != null) blessing.m_ttl = stone.V(2);
+                    // Its strength is fixed when it's called (moving the stone to the other slot meanwhile
+                    // doesn't change it).
+                    SE_Blessing blessing = player.GetSEMan().AddStatusEffect(BlessingHash, true, 0, 0f, 0) as SE_Blessing;
+                    if (blessing != null)
+                    {
+                        blessing.m_ttl = stone.V(2);
+                        blessing.Damage = stone.V(0);
+                        blessing.Heal = stone.V(1);
+                    }
                     break;
                 case Mimir:
                     // The map opens around the player, as if they had walked it (the game redraws its fog).
                     explore.Invoke(Minimap.instance, new object[] { player.transform.position, stone.V(0) });
                     break;
                 case Hermod:
-                    StatusEffect gift = player.GetSEMan().AddStatusEffect(HermodHash, true, 0, 0f, 0);
-                    if (gift != null) gift.m_ttl = stone.V(1);
+                    SE_Hermod gift = player.GetSEMan().AddStatusEffect(HermodHash, true, 0, 0f, 0) as SE_Hermod;
+                    if (gift != null)
+                    {
+                        gift.m_ttl = stone.V(1);
+                        gift.Bonus = stone.V(0);
+                    }
                     break;
             }
             player.Message(MessageHud.MessageType.Center, "$" + stone.Key + "_called", 0, null);
@@ -244,8 +279,10 @@ namespace StandingStonesOfValheim
         internal static void HealIfBlessed()
         {
             Player player = Player.m_localPlayer;
-            if (player == null || !player.GetSEMan().HaveStatusEffect(BlessingHash)) return;
-            player.Heal(player.GetMaxHealth() * Stone.Find(Freyja).P(1), true);
+            if (player == null) return;
+            SE_Blessing blessing = player.GetSEMan().GetStatusEffect(BlessingHash) as SE_Blessing;
+            if (blessing == null) return;
+            player.Heal(player.GetMaxHealth() * blessing.HealNow() / 100f, true);
         }
 
         [HarmonyPatch(typeof(Game), "Start")]
@@ -325,9 +362,14 @@ namespace StandingStonesOfValheim
     // Hermod's gift: running costs no stamina, and is faster, while it lasts.
     class SE_Hermod : SE_Timed
     {
+        // How much faster, in percent, fixed when the power is called (0: not set, the stone's own number).
+        internal float Bonus;
+
+        float BonusNow() { return Bonus > 0f ? Bonus : Stone.Find(Powers.Hermod).V(0); }
+
         public override string GetTooltipString()
         {
-            return Texts.Get("ssov_hermod_gift_tooltip", Stone.Num(Stone.Find(Powers.Hermod).V(0)));
+            return Texts.Get("ssov_hermod_gift_tooltip", Stone.Num(BonusNow()));
         }
 
         // Running costs nothing: after every effect has had its say (others may add to the cost after this one).
@@ -343,23 +385,29 @@ namespace StandingStonesOfValheim
         public override void ModifySpeed(float baseSpeed, ref float speed, Character character, Vector3 dir)
         {
             base.ModifySpeed(baseSpeed, ref speed, character, dir);
-            if (character != null && character.IsRunning()) speed += baseSpeed * Stone.Find(Powers.Hermod).P(0);
+            if (character != null && character.IsRunning()) speed += baseSpeed * BonusNow() / 100f;
         }
     }
 
     // Freyja's blessing: more damage while it lasts (kills heal: Powers.HealIfBlessed).
     class SE_Blessing : SE_Timed
     {
+        // Fixed when the power is called, in percent (0: not set, the stone's own numbers).
+        internal float Damage;
+        internal float Heal;
+
+        float DamageNow() { return Damage > 0f ? Damage : Stone.Find(Powers.Freyja).V(0); }
+        internal float HealNow() { return Heal > 0f ? Heal : Stone.Find(Powers.Freyja).V(1); }
+
         public override string GetTooltipString()
         {
-            Stone freyja = Stone.Find(Powers.Freyja);
-            return Texts.Get("ssov_freyja_blessing_tooltip", Stone.Num(freyja.V(0)), Stone.Num(freyja.V(1)));
+            return Texts.Get("ssov_freyja_blessing_tooltip", Stone.Num(DamageNow()), Stone.Num(HealNow()));
         }
 
         public override void ModifyAttack(Skills.SkillType skill, ref HitData hitData)
         {
             base.ModifyAttack(skill, ref hitData);
-            if (hitData != null) hitData.m_damage.Modify(1f + Stone.Find(Powers.Freyja).P(0));
+            if (hitData != null) hitData.m_damage.Modify(1f + DamageNow() / 100f);
         }
     }
 }

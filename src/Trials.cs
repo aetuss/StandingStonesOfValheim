@@ -68,6 +68,7 @@ namespace StandingStonesOfValheim
         internal static void Reset()
         {
             live.Clear();
+            told.Clear();
             killTimes.Clear();
             Changed();
         }
@@ -96,6 +97,7 @@ namespace StandingStonesOfValheim
 
         // The progress of the local player's trials, kept here while they play (and saved on whole steps).
         static readonly Dictionary<string, float> live = new Dictionary<string, float>();
+        static readonly Dictionary<string, int> told = new Dictionary<string, int>(); // the best step told, per stone
         static Player liveFor;
 
         static float Progress(Player player, Stone stone)
@@ -103,6 +105,7 @@ namespace StandingStonesOfValheim
             if (player != liveFor)
             {
                 live.Clear();
+                told.Clear();
                 liveFor = player;
             }
             float value;
@@ -126,11 +129,12 @@ namespace StandingStonesOfValheim
                 openFor = player;
                 openNext = Time.time + 1f;
                 open.Clear();
-                List<string> found = StoneData.Found(player), awake = StoneData.Awake(player);
+                List<string> found = StoneData.Found(player), awake = StoneData.Awake(player), bound = StoneData.Bound(player);
                 foreach (Stone stone in Stone.All)
                 {
                     Trial trial = Of(stone);
-                    if (trial != null && found.Contains(stone.Id) && !awake.Contains(stone.Id) && !open.ContainsKey(trial.Type)) open[trial.Type] = stone;
+                    // (A bound stone is awake too, though not on the list: bound while trials were off.)
+                    if (trial != null && found.Contains(stone.Id) && !awake.Contains(stone.Id) && !bound.Contains(stone.Id) && !open.ContainsKey(trial.Type)) open[trial.Type] = stone;
                 }
             }
             Stone result;
@@ -168,8 +172,14 @@ namespace StandingStonesOfValheim
             if (!tell || value <= before) return;
             // A count shows each step; time and distance every quarter.
             float step = trial.Goal <= 10f ? 1f : trial.Goal / 4f;
-            if (Mathf.FloorToInt(value / step) > Mathf.FloorToInt(before / step))
-                player.Message(MessageHud.MessageType.TopLeft, Texts.Get("ssov_trial_progress", "$" + stone.Key + "_god", Mathf.FloorToInt(value).ToString(), Stone.Num(trial.Goal)), 0, Runes.Icon(stone));
+            int reached = Mathf.FloorToInt(value / step);
+            if (reached <= Mathf.FloorToInt(before / step)) return;
+            // A timed trial that started over (out of the fire, the night ended) doesn't tell the same
+            // quarter again: only a new best.
+            int best;
+            if (trial.Goal > 10f && told.TryGetValue(stone.Id, out best) && reached <= best) return;
+            told[stone.Id] = reached;
+            player.Message(MessageHud.MessageType.TopLeft, Texts.Get("ssov_trial_progress", "$" + stone.Key + "_god", Mathf.FloorToInt(value).ToString(), Stone.Num(trial.Goal)), 0, Runes.Icon(stone));
         }
 
         internal static void Awaken(Player player, Stone stone)
@@ -418,23 +428,21 @@ namespace StandingStonesOfValheim
 
         // A sneak attack: the game marks the creature's backstab time when it lands one (on the game that owns
         // the creature); the attacker is told.
-        static readonly System.Reflection.FieldInfo backstabTime = AccessTools.Field(typeof(Character), "m_backstabTime");
-
         [HarmonyPatch(typeof(Character), "RPC_Damage")]
         static class BackstabPatch
         {
-            static void Prefix(Character __instance, out float __state)
+            static void Prefix(float ___m_backstabTime, out float __state)
             {
-                __state = backstabTime != null ? (float)backstabTime.GetValue(__instance) : 0f;
+                __state = ___m_backstabTime;
             }
 
-            static void Postfix(Character __instance, HitData hit, float __state)
+            static void Postfix(Character __instance, HitData hit, float ___m_backstabTime, float __state)
             {
                 if (hit == null) return;
                 Player attacker = hit.GetAttacker() as Player;
                 if (attacker == null) return;
                 Remember(__instance, attacker, hit.m_skill);
-                if (backstabTime == null || __instance.IsTamed() || (float)backstabTime.GetValue(__instance) == __state) return;
+                if (__instance.IsTamed() || ___m_backstabTime == __state) return;
                 TrialEvents.Send(attacker, TrialEvents.Backstab, 0, 0f);
             }
         }

@@ -99,9 +99,12 @@ namespace StandingStonesOfValheim
                 args =>
                 {
                     if (Player.m_localPlayer == null) return;
-                    foreach (Stone stone in Stone.All) StoneData.AddFound(Player.m_localPlayer, stone.Id);
+                    // As a first touch does: the trial is given (with trials off, the stone stays awake later).
+                    foreach (Stone stone in Stone.All)
+                        if (StoneData.AddFound(Player.m_localPlayer, stone.Id)) Trials.Give(Player.m_localPlayer, stone);
                     Trials.Changed();
                     StandingStone.HoverChanged();
+                    StoneEvents.RefreshRecipes(Player.m_localPlayer); // the rune altar can be built now
                     args.Context.AddString("Found every standing stone. ssov_awakeall passes their trials too.");
                 }, true);
 

@@ -10,12 +10,12 @@ namespace StandingStonesOfValheim
     static class HelMark
     {
         internal const string EffectName = "SSoV_SE_HelMark";
-        static int Hash { get { return EffectName.GetStableHashCode(); } }
+        static readonly int Hash = EffectName.GetStableHashCode();
 
         static bool dyingWithHel;
         static bool graveMade;
 
-        static double Now()
+        internal static double Now()
         {
             return ZNet.instance != null ? ZNet.instance.GetTimeSeconds() : 0;
         }
@@ -88,22 +88,42 @@ namespace StandingStonesOfValheim
     // counts), so it's worked out from the world clock rather than the effect's own timer.
     class SE_HelMark : StatusEffect
     {
+        // The HUD asks every frame: the mark's end is read from the character once a second, and the text
+        // is only made again when the second it shows changes.
+        double until;
+        float readAgain;
+        string iconText = "";
+        int iconSecond = -1;
+
+        double Until(Player player)
+        {
+            if (Time.time >= readAgain)
+            {
+                until = StoneData.MarkUntil(player);
+                readAgain = Time.time + 1f;
+            }
+            return until;
+        }
+
         public override bool IsDone()
         {
             Player player = m_character as Player;
-            return base.IsDone() || (player != null && !HelMark.IsMarked(player));
+            return base.IsDone() || (player != null && Until(player) <= HelMark.Now());
         }
 
         public override string GetIconText()
         {
             Player player = m_character as Player;
             if (player == null) return "";
-            double left = HelMark.SecondsLeft(player);
+            double left = Until(player) - HelMark.Now();
             if (left <= 0) return "";
             // Numbers only (no unit letters to translate): 25:40, or 1:05:00 past an hour.
             int seconds = Mathf.CeilToInt((float)left);
+            if (seconds == iconSecond) return iconText;
+            iconSecond = seconds;
             int hours = seconds / 3600, minutes = seconds / 60 % 60;
-            return hours > 0 ? hours + ":" + minutes.ToString("00") + ":" + (seconds % 60).ToString("00") : minutes + ":" + (seconds % 60).ToString("00");
+            iconText = hours > 0 ? hours + ":" + minutes.ToString("00") + ":" + (seconds % 60).ToString("00") : minutes + ":" + (seconds % 60).ToString("00");
+            return iconText;
         }
 
         public override string GetTooltipString()

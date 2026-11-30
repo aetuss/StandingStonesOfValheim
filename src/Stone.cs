@@ -115,6 +115,8 @@ namespace StandingStonesOfValheim
         {
             string[] args = new string[Values.Length];
             for (int i = 0; i < Values.Length; i++) args[i] = Num(V(i));
+            // Sigyn's resistance is one of the game's steps (25, 50 or 75%): the text says the one she gives.
+            if (Id == "Sigyn") args[0] = Num(SE_Stone.SigynShown(V(0)));
             // Skadi without the frost resistance (FrostResistant = 0) has a text without it.
             string key = Id == "Skadi" && V(1) < 0.5f ? "ssov_skadi_effect_cold" : Key + "_effect";
             string text = Texts.Get(key, args);

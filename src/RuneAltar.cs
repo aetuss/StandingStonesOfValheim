@@ -139,9 +139,18 @@ namespace StandingStonesOfValheim
             return Localization.instance.Localize(RuneAltar.Token);
         }
 
+        // Asked every frame while looked at: made once a second (the key's name can change with the gamepad).
+        static string hoverText;
+        static float hoverUntil;
+
         public string GetHoverText()
         {
-            return Localization.instance.Localize(RuneAltar.Token + "\n[<color=yellow><b>$KEY_Use</b></color>] $ssov_altar_open");
+            if (hoverText == null || Time.time >= hoverUntil)
+            {
+                hoverText = Localization.instance.Localize(RuneAltar.Token + "\n[<color=yellow><b>$KEY_Use</b></color>] $ssov_altar_open");
+                hoverUntil = Time.time + 1f;
+            }
+            return hoverText;
         }
 
         public bool Interact(Humanoid user, bool hold, bool alt)
@@ -206,9 +215,32 @@ namespace StandingStonesOfValheim
                 return;
             }
             Player player = Player.m_localPlayer;
+            bool settled = Time.time - openedAt > 0.3f; // not the press that opened it
+            // A gamepad closes it with B (back) or Start (menu), like the game's own windows; not with its use
+            // button, which may be the one that presses the window's buttons.
             if (player == null || player.IsDead() || Vector3.Distance(player.transform.position, altarAt) > 6f || Input.GetKeyDown(KeyCode.Escape) ||
-                (Time.time - openedAt > 0.3f && ZInput.GetButtonDown("Use")))
+                (settled && (ZInput.GetButtonDown("Use") || ZInput.GetButtonDown("JoyButtonB") || ZInput.GetButtonDown("JoyMenu"))))
+            {
                 Close();
+                return;
+            }
+            SelectForPad();
+        }
+
+        // On a gamepad a button must be selected to move between them (the stick or the d-pad) and press one
+        // (A): the first one that's shown, if none is.
+        static void SelectForPad()
+        {
+            UnityEngine.EventSystems.EventSystem events = UnityEngine.EventSystems.EventSystem.current;
+            if (events == null || !ZInput.IsGamepadActive()) return;
+            GameObject selected = events.currentSelectedGameObject;
+            if (selected != null && selected.activeInHierarchy && selected.transform.IsChildOf(panel.transform)) return;
+            foreach (Row row in rows)
+            {
+                if (row.Button.activeSelf) { events.SetSelectedGameObject(row.Button); return; }
+                if (row.Button2.activeSelf) { events.SetSelectedGameObject(row.Button2); return; }
+            }
+            if (closeButton != null) events.SetSelectedGameObject(closeButton);
         }
 
         // One stone's row: its info text and its button, updated in place after a click (building the
@@ -226,6 +258,7 @@ namespace StandingStonesOfValheim
         static readonly List<Row> rows = new List<Row>();
         static Text statusText;
         static Text slotText;
+        static GameObject closeButton;
 
         static void Build(Player player)
         {
@@ -265,7 +298,7 @@ namespace StandingStonesOfValheim
             }
             // The game's own messages would show behind this window, so they show here instead.
             statusText = Text("", 0f, -height + 88f, Width - 80f, 17, gui.AveriaSerifBold, TextAnchor.MiddleCenter, Color.white);
-            Button(Texts.Get("ssov_altar_close"), 0f, -height + 40f, Close);
+            closeButton = Button(Texts.Get("ssov_altar_close"), 0f, -height + 40f, Close);
             Refresh(player);
             GUIManager.BlockInput(true);
             blocking = true;
@@ -371,8 +404,9 @@ namespace StandingStonesOfValheim
             Vector2 top = new Vector2(0.5f, 1f);
             GameObject go = GUIManager.Instance.CreateButton(text, panel.transform, top, top, new Vector2(x, y), 130f, 34f);
             Button button = go.GetComponent<Button>();
-            // A clicked button would stay "selected" and lit; let go of it.
-            button.onClick.AddListener(() => { if (UnityEngine.EventSystems.EventSystem.current != null) UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null); });
+            // A clicked button would stay "selected" and lit; let go of it (not on a gamepad, which moves by
+            // the selection).
+            button.onClick.AddListener(() => { if (UnityEngine.EventSystems.EventSystem.current != null && !ZInput.IsGamepadActive()) UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null); });
             button.onClick.AddListener(onClick);
             return go;
         }

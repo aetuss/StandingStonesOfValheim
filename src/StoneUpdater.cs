@@ -24,6 +24,8 @@ namespace StandingStonesOfValheim
     static class Heimdall
     {
         static readonly Dictionary<BaseAI, Minimap.PinData> pins = new Dictionary<BaseAI, Minimap.PinData>();
+        static readonly HashSet<BaseAI> seen = new HashSet<BaseAI>(); // reused every scan
+        static readonly List<BaseAI> gone = new List<BaseAI>();
         static float nextScan;
 
         internal static void Tick()
@@ -46,7 +48,7 @@ namespace StandingStonesOfValheim
         static void Scan(Player player)
         {
             float range = Stone.Find("Heimdall").V(0);
-            HashSet<BaseAI> seen = new HashSet<BaseAI>();
+            seen.Clear();
             foreach (BaseAI ai in BaseAI.BaseAIInstances)
             {
                 if (ai == null || Vector3.Distance(ai.transform.position, player.transform.position) > range) continue;
@@ -55,7 +57,7 @@ namespace StandingStonesOfValheim
                 if (!ComingFor(ai, character, player)) continue;
                 seen.Add(ai);
             }
-            List<BaseAI> gone = new List<BaseAI>();
+            gone.Clear();
             foreach (BaseAI ai in pins.Keys)
                 if (ai == null || !seen.Contains(ai)) gone.Add(ai);
             foreach (BaseAI ai in gone)
@@ -107,13 +109,24 @@ namespace StandingStonesOfValheim
         internal static void Tick()
         {
             Player player = Player.m_localPlayer;
-            if (player == null || !Pressed(Plugin.DailyKey.Value)) return;
-            bool altInShortcut = false;
-            foreach (KeyCode modifier in Plugin.DailyKey.Value.Modifiers)
-                if (modifier == KeyCode.LeftAlt || modifier == KeyCode.RightAlt || modifier == KeyCode.AltGr) altInShortcut = true;
-            if (!altInShortcut && (Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt) || Input.GetKey(KeyCode.AltGr))) return;
+            if (player == null) return;
+            if (!PadPressed())
+            {
+                if (!Pressed(Plugin.DailyKey.Value)) return;
+                bool altInShortcut = false;
+                foreach (KeyCode modifier in Plugin.DailyKey.Value.Modifiers)
+                    if (modifier == KeyCode.LeftAlt || modifier == KeyCode.RightAlt || modifier == KeyCode.AltGr) altInShortcut = true;
+                if (!altInShortcut && (Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt) || Input.GetKey(KeyCode.AltGr))) return;
+            }
             if (AltarPanel.IsOpen || player.IsDead() || (takeInput != null && !(bool)takeInput.Invoke(player, null))) return;
             Powers.CallDaily(player);
+        }
+
+        // On a gamepad: the Forsaken power button with the alternate-actions button held. The game itself
+        // skips its Forsaken power while that button is held (Player.Update), so the two don't clash.
+        static bool PadPressed()
+        {
+            return ZInput.IsGamepadActive() && ZInput.GetButton("JoyAltKeys") && ZInput.GetButtonDown("JoyGP");
         }
 
         // The key went down now, with the shortcut's modifiers (if any) held. Unlike KeyboardShortcut.IsDown,
@@ -153,6 +166,12 @@ namespace StandingStonesOfValheim
             foreach (Stone active in new[] { StoneData.Active(player), SecondSlot.Working(player) })
                 if (active != null && !StoneEffects.LocalHas(active.Id) && StoneEffects.PutBack(player, active))
                     Plugin.Debug("The " + active.Id + " stone's effect was gone; put back");
+            // A stone's effect that shouldn't be on (the second slot turned off in the config while playing).
+            if (StoneEffects.HasUnwanted(player))
+            {
+                StoneEffects.Apply(player);
+                Plugin.Debug("A stone's effect that isn't chosen any more was taken off");
+            }
             HelMark.Refresh(player, false);
         }
     }

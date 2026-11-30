@@ -96,6 +96,15 @@ namespace StandingStonesOfValheim
             Stone first = StoneData.Active(player);
             Stone second = two ? StoneData.Active2(player) : null;
             if (slot == 2 && !two) slot = 1;
+            // Nothing chosen yet: the first stone goes into the first slot (the second gives only part).
+            if (slot == 2 && first == null) slot = 1;
+            // The second slot turned off in the config: what's kept there mustn't clash with the new choice
+            // when it's turned on again.
+            if (!two)
+            {
+                Stone kept = StoneData.Active2(player);
+                if (kept != null && (kept == stone || kept.Kind == stone.Kind)) StoneData.SetActive2(player, null);
+            }
             Stone here = slot == 1 ? first : second;
             Stone other = slot == 1 ? second : first;
             if (here == stone)

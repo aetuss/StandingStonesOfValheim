@@ -127,9 +127,14 @@ namespace StandingStonesOfValheim
         internal static void FoundFirstTime(Player player, Stone stone, Vector3 at)
         {
             player.Message(MessageHud.MessageType.TopLeft, Texts.Get("ssov_found", stone.NameToken), 0, Runes.Icon(stone));
-            // The rune altar can be built from now on: let the hammer know at once.
-            if (updateKnown != null) updateKnown.Invoke(player, null);
+            RefreshRecipes(player);
             Plugin.Debug(player.GetPlayerName() + " found " + stone.Id + " at " + at.ToString("F0"));
+        }
+
+        // The rune altar can be built once a stone is found: let the hammer know at once.
+        internal static void RefreshRecipes(Player player)
+        {
+            if (updateKnown != null && player != null) updateKnown.Invoke(player, null);
         }
     }
 }

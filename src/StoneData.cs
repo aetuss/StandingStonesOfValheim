@@ -77,6 +77,8 @@ namespace StandingStonesOfValheim
             if (!ids.Contains(id)) ids.Add(id);
             Set(player, AwakeKey, string.Join(",", ids.ToArray()));
             Set(player, TrialPrefix + id, "");
+            // Mimir's trial kept the runestones read in this world; not needed once he's awake.
+            if (id == "Mimir") ClearRunesRead(player);
         }
 
         internal static float TrialProgress(Player player, string id)
@@ -165,6 +167,15 @@ namespace StandingStonesOfValheim
             if ((";" + list + ";").Contains(";" + at + ";")) return false;
             Set(player, RunesKey + World(), list.Length == 0 ? at : list + ";" + at);
             return true;
+        }
+
+        // Every world's list of read runestones.
+        static void ClearRunesRead(Player player)
+        {
+            List<string> keys = new List<string>();
+            foreach (string key in player.m_customData.Keys)
+                if (key.StartsWith(RunesKey)) keys.Add(key);
+            foreach (string key in keys) player.m_customData.Remove(key);
         }
 
         // The stones this character has come near in this world, for the map: "Tyr:120:-340;Hel:...".
