@@ -9,7 +9,7 @@
   "ssov_daily_used": "Güç kullanıldı. Yarın tekrar kullanabilirsin.",
   "ssov_no_power": "Seçtiğin taşın kullanılacak bir gücü yok.",
   "ssov_freyja_called": "Freyja savaşta yanında!",
-  "ssov_freyja_used": "Freyja seni bugün zaten kutsadı. Lütfu yarın yine gelir.",
+  "ssov_freyja_used": "Freyja'nın lütfunu bugün kullandın. Yarın yine kullanabilirsin.",
   "ssov_freyja_blessing": "Lütuf",
   "ssov_freyja_blessing_tooltip": "Freyja'nın lütfu: %{0} daha fazla hasar verirsin, her öldürdüğün düşman sağlığının %{1} kadarını geri verir.",
   "ssov_baldr_saved": "Baldr'ın ışığı darbeyi savuşturdu!",
