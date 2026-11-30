@@ -13,6 +13,7 @@ namespace StandingStonesOfValheim
             DailyPower.Tick();
             EffectKeeper.Tick();
             Trials.Tick();
+            MapPins.Tick();
             AltarPanel.Tick();
             ExistingWorlds.Tick();
         }

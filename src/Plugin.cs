@@ -25,6 +25,8 @@ namespace StandingStonesOfValheim
         internal static ConfigEntry<bool> PlaceInExistingWorlds;
         internal static ConfigEntry<KeyboardShortcut> DailyKey;
         internal static ConfigEntry<bool> TrialsOn;
+        internal static ConfigEntry<bool> MapPinsOn;
+        internal static ConfigEntry<float> MapPinDistance;
         internal static ConfigEntry<bool> SecondSlotOn;
         internal static ConfigEntry<int> SecondSlotBound;
         internal static ConfigEntry<string> SecondSlotBoss;
@@ -61,6 +63,10 @@ namespace StandingStonesOfValheim
             SecondSlotStrength = Config.Bind("3 - Trials and second slot", "SecondSlotStrength", 50f,
                 new ConfigDescription("How much of its benefits (percent) the stone in the second slot gives. Its cost is always in full.",
                     new AcceptableValueRange<float>(0f, 100f), Admin()));
+            MapPinsOn = Config.Bind("4 - Map", "StonesOnMap", true,
+                "A standing stone you've come near shows on your map with a white rune (like the game's traders), and stays there.");
+            MapPinDistance = Config.Bind("4 - Map", "StonesOnMapDistance", 50f,
+                new ConfigDescription("How near (metres) you must come to a stone for it to show on your map.", new AcceptableValueRange<float>(10f, 300f)));
             DailyKey = Config.Bind("2 - Keys", "DailyPowerKey", new KeyboardShortcut(KeyCode.H),
                 "The key that calls your stone's daily power (Freyja's blessing). Ignored while Alt is held, so Alt+H stays free for other mods.");
             DebugLog = Config.Bind("9 - Debug", "DebugLog", false,

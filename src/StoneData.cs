@@ -156,6 +156,19 @@ namespace StandingStonesOfValheim
             Set(player, key + World(), value);
         }
 
+        // The stones this character has come near in this world, for the map: "Tyr:120:-340;Hel:...".
+        const string SeenKey = "SSoV_Seen";
+
+        internal static string SeenHere(Player player)
+        {
+            return Get(player, SeenKey + World());
+        }
+
+        internal static void SetSeenHere(Player player, string value)
+        {
+            Set(player, SeenKey + World(), value);
+        }
+
         // Hel's mark lasts until this world time (seconds); 0 or past: no mark (or it's another world's).
         internal static double MarkUntil(Player player)
         {

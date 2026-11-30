@@ -11,6 +11,10 @@ namespace StandingStonesOfValheim
 
         Stone Stone { get { return Stone.Find(m_stoneId); } }
 
+        // The map (MapPins) looks at the stones that are loaded around the player.
+        void OnEnable() { MapPins.Loaded.Add(this); }
+        void OnDisable() { MapPins.Loaded.Remove(this); }
+
         public string GetHoverName()
         {
             Stone stone = Stone;

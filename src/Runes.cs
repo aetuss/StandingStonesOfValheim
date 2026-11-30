@@ -100,6 +100,40 @@ namespace StandingStonesOfValheim
             return sprite;
         }
 
+        // The map's mark for a stone, like the game's own location icons (a trader's): the rune in white with
+        // a dark rim and a soft dark shadow, so it reads on any ground.
+        internal static Sprite MapIcon(Stone stone)
+        {
+            string key = "Map_" + stone.Id;
+            Sprite sprite;
+            if (icons.TryGetValue(key, out sprite)) return sprite;
+            const int size = 64;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            Vector2[][] strokes = Strokes(stone.Rune);
+            Color[] pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    Vector2 uv = new Vector2((x + 0.5f) / size, (y + 0.5f) / size);
+                    Vector2 runeUv = new Vector2((uv.x - 0.5f) / 0.8f + 0.5f, (uv.y - 0.5f) / 0.8f + 0.5f);
+                    float d = Distance(strokes, runeUv);
+                    float core = Mathf.Clamp01((0.075f - d) / 0.018f);
+                    float rim = Mathf.Clamp01((0.12f - d) / 0.02f);
+                    float shadow = Mathf.Clamp01((0.2f - d) / 0.08f);
+                    Color c = new Color(0f, 0f, 0f, shadow * 0.45f);
+                    c = Color.Lerp(c, new Color(0.08f, 0.07f, 0.06f, 1f), rim);
+                    c = Color.Lerp(c, new Color(0.96f, 0.96f, 0.94f, 1f), core);
+                    c.a = Mathf.Max(c.a, Mathf.Max(rim, core));
+                    pixels[y * size + x] = c;
+                }
+            tex.SetPixels(pixels);
+            tex.Apply();
+            sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+            sprite.name = "SSoV_" + key;
+            icons[key] = sprite;
+            return sprite;
+        }
+
         static Sprite dot;
 
         // Heimdall's map mark for an enemy coming for you: a red dot with a dark rim.
