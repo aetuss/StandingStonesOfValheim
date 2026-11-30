@@ -271,18 +271,18 @@ namespace StandingStonesOfValheim
                 // The four gods of 1.2.0: the game's things at their own size (or a little bigger), so they
                 // don't look like toys next to the pillar. Sizes below 0 are times the game's own size.
                 case "Idun": // the keeper of the apples of youth: her garden of berry bushes
-                    Prop(new[] { "BlueberryBush" }, -1.5f, 1.3f, -1, 0f, -1.4f, Rest.Pivot);
-                    Prop(new[] { "RaspberryBush" }, 1.5f, 1.3f, -1, 70f, -1.4f, Rest.Pivot);
-                    Prop(new[] { "CloudberryBush", "BlueberryBush" }, 0f, 1.9f, -1, 30f, -1.4f, Rest.Pivot);
-                    Prop(new[] { "RaspberryBush" }, -0.8f, 1.3f, 1, 160f, -1.3f, Rest.Pivot);
+                    // Two in front and two behind, out at the sides: the rune and the pillar stay clear.
+                    Prop(new[] { "BlueberryBush" }, -1.45f, 1.5f, -1, 0f, -1f, Rest.Pivot);
+                    Prop(new[] { "RaspberryBush" }, 1.45f, 1.5f, -1, 70f, -1f, Rest.Pivot);
+                    Prop(new[] { "CloudberryBush", "BlueberryBush" }, -1.3f, 1.4f, 1, 30f, -1.2f, Rest.Pivot);
+                    Prop(new[] { "RaspberryBush" }, 1.4f, 1.5f, 1, 160f, -0.9f, Rest.Pivot);
                     break;
                 case "Mimir": // the well of wisdom (a simmering cauldron), and the wise head
                     Prop(new[] { "piece_cauldron" }, -1.1f, 1.4f, -1, 20f, -1f, Rest.Pivot);
                     Prop(new[] { "giant_skull", "TrophySkeleton" }, 1.2f, 1.3f, -1, 200f, 1.4f, Rest.Bottom);
                     break;
-                case "Hermod": // the messenger's road: a cart resting on its shafts, and the head of a steed
+                case "Hermod": // the messenger's road: a loaded cart resting on its shafts
                     Cart(0f, 1.6f, -1, 90f);
-                    Prop(new[] { "TrophyLox" }, 0.3f, 1.2f, 1, 200f, 1.1f, Rest.Bottom);
                     break;
                 case "Sigyn": // the bowl she holds over Loki (at work), and the chains that bind him
                     Prop(new[] { "piece_MeadCauldron", "piece_cauldron" }, -0.9f, 1.4f, -1, 30f, -1f, Rest.Pivot);
@@ -380,9 +380,9 @@ namespace StandingStonesOfValheim
             }
         }
 
-        // Hermod's cart at the game's own size, empty, parked the way a cart left alone rests: tipped forward
-        // on its wheels until its shafts lie on the ground. The tip angle is worked out from its parts: the
-        // wheels are the lowest part, the shafts the part reaching furthest out on the side of the hitch.
+        // Hermod's cart at the game's own size, with its load, parked the way a cart left alone rests: tipped
+        // forward on its wheels until its shafts lie on the ground. The tip angle is worked out from its parts:
+        // the wheels are the lowest part, the shafts the part reaching furthest out on the side of the hitch.
         static void Cart(float x, float d, int side, float rotY)
         {
             GameObject go = Copy(new[] { "Cart" }, false);
@@ -390,16 +390,10 @@ namespace StandingStonesOfValheim
             Vector3 hitch = Vector3.zero;
             bool haveHitch = false;
             Vagon vagon = go.GetComponent<Vagon>();
-            if (vagon != null)
+            if (vagon != null && vagon.m_attachPoint != null)
             {
-                if (vagon.m_loadVis != null)
-                    foreach (Vagon.LoadData load in vagon.m_loadVis)
-                        if (load.m_gameobject != null) load.m_gameobject.SetActive(false);
-                if (vagon.m_attachPoint != null)
-                {
-                    hitch = go.transform.InverseTransformPoint(vagon.m_attachPoint.position);
-                    haveHitch = true;
-                }
+                hitch = go.transform.InverseTransformPoint(vagon.m_attachPoint.position);
+                haveHitch = true;
             }
             Strip(go);
             NoLod(go);
@@ -408,6 +402,10 @@ namespace StandingStonesOfValheim
             Place(go, x, side * (faceDepth + d), Rest.Bottom, 0f);
             Plugin.Debug("  Cart tipped " + tilt.ToString("F1") + " degrees");
         }
+
+        // The shafts' boxes reach lower than their tips (which curve up), so the angle from the boxes leaves
+        // the tips a little off the ground (seen in game at 11.6 degrees): this much more lays them down.
+        const float ShaftTips = 4.5f;
 
         static float CartTilt(GameObject go, Vector3 hitch, bool haveHitch)
         {
@@ -455,9 +453,9 @@ namespace StandingStonesOfValheim
                     best = Mathf.Min(best, Mathf.Atan2(c.y - low, out_) * Mathf.Rad2Deg);
                 }
             }
-            if (best < 3f || best > 35f) return fallback * s;
+            if (best < 3f || best > 35f) return (fallback + ShaftTips) * s;
             // A turn about x by a positive angle lowers +z.
-            return best * s;
+            return (best + ShaftTips) * s;
         }
 
         // An item lying flat on the ground, its thinnest side down, at most maxSize across.
