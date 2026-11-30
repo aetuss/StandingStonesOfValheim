@@ -92,9 +92,9 @@
   "ssov_page_bound": "sunağına bağlı",
   "ssov_page_unbound": "sunağına henüz bağlanmadı",
 
-  "ssov_tyr_trial": "Kalkanla ya da silahla {0} saldırı blokla",
-  "ssov_bragi_trial": "Rahat seviyen en az {0} iken Dinlenmiş etkisini al",
-  "ssov_frigg_trial": "Aynı anda {0} farklı yiyeceğin etkisi üzerinde olsun",
+  "ssov_tyr_trial": "Kalkanla ya da silahla {0} saldırıyı blokla",
+  "ssov_bragi_trial": "Rahatlık seviyen en az {0} iken Dinlenmiş ol",
+  "ssov_frigg_trial": "Aynı anda {0} farklı yiyeceğin etkisinde ol",
   "ssov_freyr_trial": "{0} ağaç devir",
   "ssov_ullr_trial": "Bir yaratığı en az {0} metre uzaktan yay ya da arbaletle öldür",
   "ssov_hel_trial": "Sağlığın %{0} seviyesinin altındayken bir düşman öldür",
@@ -108,7 +108,7 @@
   "ssov_loki_trial": "Seni fark etmemiş bir düşmanı arkadan vur",
   "ssov_vidarr_trial": "Elinde kalkan yokken yakın dövüşte {0} düşman öldür",
   "ssov_njord_trial": "Dümenini tuttuğun bir gemiyle {0} metre yol al",
-  "ssov_idun_trial": "{0} kez meyve ye",
+  "ssov_idun_trial": "{0} kez orman meyvesi ye",
   "ssov_mimir_trial": "{0} farklı rün taşı oku",
   "ssov_hermod_trial": "Koşarak {0} metre yol al",
   "ssov_sigyn_trial": "Yanıyorsun etkisi altındayken {0} saniye dayan",
@@ -147,7 +147,7 @@
   "ssov_hel": "Hel'in dikili taşı",
   "ssov_hel_god": "Hel",
   "ssov_hel_lore": "Yüzünün yarısı güzel, yarısı mezar.\nÖlmekte olana güç verir,\nölülerin geride bıraktığını saklar.",
-  "ssov_hel_effect": "Sağlığın %{1} seviyesinin altındayken %{0} daha fazla hasar verirsin.\nBedeli: Bu taş seçiliyken ölürsen Hel'in damgası, mezarından eşyalarını geri alana ya da bir gün geçene dek azami sağlığını ve enerjini %{2} azaltır.",
+  "ssov_hel_effect": "Sağlığın %{1} seviyesinin altındayken %{0} daha fazla hasar verirsin.\nBedeli: Onun taşıyla ölürsen Hel'in damgası, mezarından eşyalarını geri alana ya da bir gün geçene dek azami sağlığından ve enerjinden %{2} alır.",
 
   "ssov_eir": "Eir'in dikili taşı",
   "ssov_eir_god": "Eir",
@@ -162,8 +162,8 @@
 
   "ssov_heimdall": "Heimdall'ın dikili taşı",
   "ssov_heimdall_god": "Heimdall",
-  "ssov_heimdall_lore": "Otların büyüdüğünü,\nkoyunun yününün uzadığını duyar.\nGece yüz fersah öteyi görür.\nÜzerine gelen hiçbir şey gözünden kaçmaz.",
-  "ssov_heimdall_effect": "{0} metre içinde üzerine gelen düşmanlar mini haritanda görünür.",
+  "ssov_heimdall_lore": "Otların büyüdüğünü,\nkoyunun yününün uzadığını duyar.\nGece yüz fersah öteyi görür.\nSana gelen hiçbir şey görünmeden gelemez.",
+  "ssov_heimdall_effect": "{0} metre içinde sana gelen düşmanlar mini haritanda görünür.",
 
   "ssov_thor": "Thor'un dikili taşı",
   "ssov_thor_god": "Thor",
@@ -203,7 +203,7 @@
   "ssov_idun": "Idun'un dikili taşı",
   "ssov_idun_god": "Idun",
   "ssov_idun_lore": "Tanrıları genç tutan\naltın elmaların bekçisidir.\nYe, ey gezgin,\nyorgunluğun biraz hafiflesin.",
-  "ssov_idun_effect": "Enerjin %{0} daha hızlı yenilenir.",
+  "ssov_idun_effect": "Enerjin %{0} daha hızlı dolar.",
 
   "ssov_mimir": "Mimir'in dikili taşı",
   "ssov_mimir_god": "Mimir",
