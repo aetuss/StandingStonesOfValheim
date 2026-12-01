@@ -1,0 +1,215 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Text;
+using HarmonyLib;
+using Jotunn.Managers;
+using UnityEngine;
+
+namespace StandingStonesOfValheim
+{
+    // The game's own effects and sounds, played safely: a set is "name+name" (a visual and a sound, say).
+    // Each copy is made local only (no network object), anything in it that could hurt (an area of damage,
+    // a projectile, a spawner) is taken out before it wakes, and it's gone after a few seconds.
+    static class Effects
+    {
+        const float Lifetime = 8f;
+
+        internal static void Play(string set, Vector3 at)
+        {
+            if (string.IsNullOrEmpty(set)) return;
+            foreach (string name in set.Split('+'))
+            {
+                try { PlayOne(name.Trim(), at); }
+                catch (System.Exception e) { Plugin.Log.LogWarning("Effect " + name + " failed: " + e.Message); }
+            }
+        }
+
+        internal static GameObject Find(string name)
+        {
+            GameObject prefab = ZNetScene.instance != null ? ZNetScene.instance.GetPrefab(name) : null;
+            if (prefab == null && PrefabManager.Instance != null) prefab = PrefabManager.Instance.GetPrefab(name);
+            return prefab;
+        }
+
+        static void PlayOne(string name, Vector3 at)
+        {
+            GameObject prefab = Find(name);
+            if (prefab == null)
+            {
+                Plugin.Debug("Effect not found: " + name);
+                return;
+            }
+            // Made inside an inactive holder, so nothing in it wakes before the harmful parts are out; and
+            // with the network switched off, so it stays this game's own.
+            GameObject holder = new GameObject("SSoV_FxHolder");
+            holder.SetActive(false);
+            bool net = ZNetView.m_forceDisableInit;
+            ZNetView.m_forceDisableInit = true;
+            try
+            {
+                GameObject go = Object.Instantiate(prefab, at, Quaternion.identity, holder.transform);
+                foreach (MonoBehaviour script in go.GetComponentsInChildren<MonoBehaviour>(true))
+                    if (script is Aoe || script is Projectile || script is SpawnAbility || script is TimedDestruction || script is ZSyncTransform)
+                        Object.DestroyImmediate(script);
+                go.transform.SetParent(null, true);
+                go.SetActive(true);
+                Object.Destroy(go, Lifetime);
+            }
+            finally
+            {
+                ZNetView.m_forceDisableInit = net;
+                Object.Destroy(holder);
+            }
+        }
+
+        // ---- choosing them: ssov_fx plays the candidates for each moment and god, one after another ----
+
+        // The moments and the gods, each with a few of the game's effects to choose from (a set per line).
+        internal static readonly KeyValuePair<string, string[]>[] Candidates =
+        {
+            Pair("found", "sfx_runestone_interact", "fx_ItemSparkles+sfx_achievement_unlocked", "vfx_pick_wisp+sfx_glowworm_pickup", "vfx_Potion_eitr_minor+sfx_Potion_eitr_minor", "sfx_gui_craftitem_end"),
+            Pair("choose", "fx_GP_Activation+sfx_runestone_activate", "fx_guardstone_activate", "vfx_Potion_eitr_minor+sfx_runestone_activate", "fx_shield_start+sfx_weapons_lightning_enable", "fx_DvergerMage_Support_start"),
+            Pair("bind", "vfx_offering+sfx_offering", "fx_bossstone_activate_Eikthyr", "vfx_Place_cauldron+sfx_gui_craftitem_cauldron_end", "fx_guardstone_activate"),
+            Pair("awaken", "vfx_skilllevelup+sfx_levelup", "vfx_HealthUpgrade", "fx_GP_Activation+sfx_runestone_activate", "fx_bossstone_activate_TheElder", "vfx_Firework_Sparkler+sfx_achievement_unlocked"),
+            Pair("slot2", "fx_GP_Activation+sfx_runestone_activate", "fx_bossstone_activate_Yagluth", "vfx_HealthUpgrade+sfx_deepnorth_gate_activate", "vfx_FireWork_ThunderStone"),
+            Pair("helmark", "vfx_ghost_spawn+sfx_wraith_alerted", "fx_summon_spirit_spawn", "vfx_wraith_death+sfx_ghost_death", "vfx_Smoked+sfx_ghost_alert"),
+            Pair("hellift", "vfx_Potion_health_medium+sfx_Potion_health_Start", "vfx_HealthUpgrade", "sfx_dverger_heal_finish", "fx_DvergerMage_Support_hit"),
+            Pair("tyr", "vfx_perfectblock+sfx_perfectblock", "vfx_blocked+sfx_metal_shield_blocked", "fx_ShieldCharge_1", "fx_GoblinShieldHit"),
+            Pair("bragi", "vfx_MeadSplash+sfx_MeadBurp", "vfx_MeadStrength", "fx_FeastMeadowsEat", "sfx_MeadBurp"),
+            Pair("frigg", "fx_FeastMeadowsEat", "fx_FoodSteam+sfx_gui_craftitem_cauldron_end", "vfx_Potion_health_medium+sfx_Potion_health_minor", "vfx_Place_cauldron"),
+            Pair("freyr", "vfx_turnip_grow", "vfx_Place_replant+sfx_staff_elder_grow", "vfx_pinetree_regrow", "vfx_firetree_regrow+sfx_staff_elder_grow"),
+            Pair("ullr", "vfx_arrowhit+sfx_arrow_hit", "vfx_frostarrow_hit", "vfx_poisonarrow_hit", "vfx_raven_feathers+sfx_arrow_hit"),
+            Pair("idun", "vfx_pickable_pick+sfx_pickable_pick", "vfx_turnip_grow+sfx_pickable_pick", "fx_FeastMeadowsEat", "vfx_Potion_stamina_medium+sfx_Potion_stamina_Start"),
+            Pair("hel", "vfx_ghost_spawn+sfx_ghost_alert", "vfx_wraith_death+sfx_wraith_alerted", "fx_summon_spirit_spawn+sfx_staffspiritcaller_summon", "vfx_Smoked+sfx_ghosts_idle"),
+            Pair("eir", "vfx_Potion_health_medium+sfx_Potion_health_medium", "fx_DvergerMage_Support_hit+sfx_dverger_heal_finish", "vfx_HealthUpgrade+sfx_greydwarf_shaman_heal"),
+            Pair("mimir", "vfx_watersplash_bathtub", "fx_portal_connected+sfx_runestone_interact", "sfx_demister_start", "vfx_Potion_eitr_minor+sfx_Potion_eitr_minor"),
+            Pair("skadi", "fx_fenring_icenova", "fx_iceshard_hit+sfx_ice_hit", "vfx_Frost+sfx_Frost_Start", "fx_frostcloud+sfx_frozenking_frozentwirl_wind", "fx_shield_start_frost"),
+            Pair("heimdall", "sfx_fader_bell", "fx_guardstone_activate", "sfx_deepnorth_gate_activate", "fx_portal_connected", "sfx_hugin_kaw"),
+            Pair("thor", "fx_Lightning+sfx_thunder", "fx_lightningweapon_hit+sfx_weapons_lightning_impact", "fx_chainlightning_hit+sfx_staffthunderblood_thunder", "vfx_FireWork_ThunderStone", "fx_lightningstaffprojectile_hit+sfx_StaffLightning_fire"),
+            Pair("baldr", "fx_guardstone_shield", "vfx_StaffShield+sfx_stafffrostorbs_shield_spawn", "fx_shield_start", "vfx_shieldgenerator_startup+sfx_shieldgenerator_startup"),
+            Pair("hermod", "vfx_LightFoot", "vfx_MeadHasty+sfx_dodge", "fx_perfectdodge+sfx_jotunwitch_flight", "sfx_frozenking_frozentwirl_wind"),
+            Pair("odin", "vfx_odin_despawn", "fx_raven_despawn+sfx_raven_kaw", "vfx_raven_feathers+sfx_raven_flap", "sfx_hugin_kaw+vfx_odin_despawn"),
+            Pair("freyja", "vfx_raven_feathers+sfx_dverger_heal_start", "vfx_HealthUpgrade", "fx_DvergerMage_Support_start", "vfx_MeadStrength+sfx_Potion_health_Start"),
+            Pair("loki", "vfx_Burning_green+sfx_UndeadBurn_Start", "fx_DvergerMage_Fire_hit", "fx_perfectdodge+sfx_perfect_dodge", "vfx_UndeadBurn", "fx_fireball_staff_explosion"),
+            Pair("sigyn", "vfx_Poison+sfx_Poison_Start", "vfx_poisonarrow_hit+sfx_oozebomb_explode", "vfx_MeadSplash", "fx_BonemawSerpent_poisonbreath"),
+            Pair("vidarr", "fx_eikthyr_stomp", "vfx_gdking_stomp+sfx_gdking_stomp", "sfx_gameltroll_stomp_attack_impact", "sfx_lox_attack_stomp"),
+            Pair("njord", "fx_WaterImpact_Big", "vfx_watersplash_longship+sfx_ship_waterimpact", "vfx_WaterImpact_VikingShip", "fx_land_water+sfx_land_water"),
+        };
+
+        static KeyValuePair<string, string[]> Pair(string key, params string[] sets)
+        {
+            return new KeyValuePair<string, string[]>(key, sets);
+        }
+
+        static string[] Of(string key)
+        {
+            foreach (KeyValuePair<string, string[]> pair in Candidates)
+                if (pair.Key == key) return pair.Value;
+            return null;
+        }
+
+        static Coroutine running;
+
+        // In front of the player, on the ground.
+        static Vector3 Spot(Player player)
+        {
+            Vector3 at = player.transform.position + player.transform.forward * 4f;
+            float ground;
+            if (ZoneSystem.instance != null && ZoneSystem.instance.GetGroundHeight(at, out ground)) at.y = ground;
+            return at;
+        }
+
+        static IEnumerator PlayAll(string key, string[] sets)
+        {
+            for (int i = 0; i < sets.Length; i++)
+            {
+                Player player = Player.m_localPlayer;
+                if (player == null) yield break;
+                Tell(player, key + " " + (i + 1) + "/" + sets.Length + ":  " + sets[i]);
+                Effects.Play(sets[i], Spot(player));
+                yield return new WaitForSeconds(5f);
+            }
+            running = null;
+        }
+
+        static void Tell(Player player, string text)
+        {
+            player.Message(MessageHud.MessageType.TopLeft, text, 0, null);
+            Plugin.Log.LogInfo("ssov_fx " + text);
+        }
+
+        [HarmonyPatch(typeof(Terminal), "InitTerminal")]
+        static class Command
+        {
+            static void Postfix()
+            {
+                new Terminal.ConsoleCommand("ssov_fx",
+                    "[moment or god] [number] - StandingStonesOfValheim: plays the effects to choose from (for testing). Without a name: the list; 'check': which are missing",
+                    args =>
+                    {
+                        Player player = Player.m_localPlayer;
+                        if (player == null) return;
+                        if (args.Length < 2)
+                        {
+                            StringBuilder list = new StringBuilder("ssov_fx <name> plays its candidates one by one (5 s apart); ssov_fx <name> <number> plays one again. Names:");
+                            foreach (KeyValuePair<string, string[]> pair in Candidates) list.Append(' ').Append(pair.Key);
+                            args.Context.AddString(list.ToString());
+                            return;
+                        }
+                        string key = args[1].ToLowerInvariant();
+                        if (key == "check")
+                        {
+                            Check(args.Context);
+                            return;
+                        }
+                        string[] sets = Of(key);
+                        if (sets == null)
+                        {
+                            args.Context.AddString("No such name: " + key + ". ssov_fx alone shows the names.");
+                            return;
+                        }
+                        if (running != null) Plugin.Instance.StopCoroutine(running);
+                        running = null;
+                        int number;
+                        if (args.Length >= 3 && int.TryParse(args[2], out number) && number >= 1 && number <= sets.Length)
+                        {
+                            Tell(player, key + " " + number + "/" + sets.Length + ":  " + sets[number - 1]);
+                            Effects.Play(sets[number - 1], Spot(player));
+                            return;
+                        }
+                        running = Plugin.Instance.StartCoroutine(PlayAll(key, sets));
+                    }, true);
+            }
+
+            // Which candidates the game doesn't have, and which carry a network object or harmful parts
+            // (taken out when played, but good to know).
+            static void Check(Terminal context)
+            {
+                int missing = 0, noted = 0;
+                foreach (KeyValuePair<string, string[]> pair in Candidates)
+                    foreach (string set in pair.Value)
+                        foreach (string raw in set.Split('+'))
+                        {
+                            string name = raw.Trim();
+                            GameObject prefab = Find(name);
+                            if (prefab == null)
+                            {
+                                missing++;
+                                context.AddString("missing: " + pair.Key + " " + name);
+                                Plugin.Log.LogInfo("ssov_fx missing: " + pair.Key + " " + name);
+                                continue;
+                            }
+                            List<string> parts = new List<string>();
+                            if (prefab.GetComponentInChildren<ZNetView>(true) != null) parts.Add("network");
+                            if (prefab.GetComponentInChildren<Aoe>(true) != null) parts.Add("Aoe");
+                            if (prefab.GetComponentInChildren<Projectile>(true) != null) parts.Add("Projectile");
+                            if (prefab.GetComponentInChildren<SpawnAbility>(true) != null) parts.Add("SpawnAbility");
+                            if (parts.Count == 0) continue;
+                            noted++;
+                            Plugin.Log.LogInfo("ssov_fx " + pair.Key + " " + name + ": " + string.Join(", ", parts.ToArray()));
+                        }
+                context.AddString("ssov_fx check: " + missing + " missing, " + noted + " with a network object or harmful parts (see the log).");
+            }
+        }
+    }
+}
