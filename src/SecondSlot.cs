@@ -60,7 +60,7 @@ namespace StandingStonesOfValheim
             if (StoneData.Bound(player).Count < Plugin.SecondSlotBound.Value || !BossDown()) return;
             StoneData.OpenSlot2(player);
             player.Message(MessageHud.MessageType.Center, Texts.Get("ssov_slot2_unlocked"), 0, null);
-            StoneEvents.PlayChooseEffect(player);
+            Effects.Moment("slot2", player.transform.position);
             Plugin.Debug("Second slot opened");
         }
 

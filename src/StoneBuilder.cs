@@ -593,6 +593,8 @@ namespace StandingStonesOfValheim
                 if (scripts.Length == 0) break;
                 for (int i = scripts.Length - 1; i >= 0; i--) Object.DestroyImmediate(scripts[i]);
             }
+            // Joints first: a rigidbody held by one (the cart's) can't be taken off, and would leave it moving.
+            foreach (Joint joint in go.GetComponentsInChildren<Joint>(true)) Object.DestroyImmediate(joint);
             foreach (Rigidbody body in go.GetComponentsInChildren<Rigidbody>(true)) Object.DestroyImmediate(body);
             if (!item) return;
             // Items shine to show they can be picked up; decoration shouldn't. The glint is a particle

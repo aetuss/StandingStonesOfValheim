@@ -326,7 +326,7 @@ namespace StandingStonesOfValheim
                 string text;
                 bool done = SecondSlot.Put(player, row.Stone, slot, out text);
                 Tell(text, done ? Color.Lerp(row.Stone.Glow, Color.white, 0.55f) : new Color(1f, 0.55f, 0.45f));
-                if (done) StoneEvents.PlayChooseEffect(player);
+                if (done) Effects.Moment("choose", player.transform.position); // indoors: the calm one, not the god's
             }
             else
             {
@@ -466,7 +466,7 @@ namespace StandingStonesOfValheim
                 }
             StoneData.AddBound(player, stone.Id);
             Tell(Texts.Get("ssov_altar_bound", stone.NameToken), Color.Lerp(stone.Glow, Color.white, 0.55f));
-            StoneEvents.PlayChooseEffect(player);
+            Effects.Moment("bind", altarAt);
         }
 
         static void Tell(string text, Color color)

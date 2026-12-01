@@ -189,7 +189,7 @@ namespace StandingStonesOfValheim
             Changed();
             StandingStone.HoverChanged();
             player.Message(MessageHud.MessageType.Center, Texts.Get("ssov_awakened", stone.NameToken), 0, Runes.Icon(stone));
-            StoneEvents.PlayChooseEffect(player);
+            Effects.Moment("awaken", player.transform.position);
             Plugin.Debug(stone.Id + "'s stone awakened");
         }
 

@@ -62,6 +62,56 @@ namespace StandingStonesOfValheim
             }
         }
 
+        // ---- what plays when ----
+
+        // One clear set for each moment and each god, kept small: the player should see and hear what
+        // happened, without a show on the screen. (Picked from the candidates below.)
+        static readonly Dictionary<string, string> chosen = new Dictionary<string, string>
+        {
+            { "found", "fx_ItemSparkles+sfx_achievement_unlocked" },
+            { "choose", "vfx_Potion_eitr_minor+sfx_runestone_activate" },   // at the altar (a god's own plays at its stone)
+            { "bind", "vfx_offering+sfx_offering" },
+            { "awaken", "vfx_skilllevelup+sfx_levelup" },
+            { "slot2", "fx_GP_Activation+sfx_runestone_activate" },
+            { "helmark", "vfx_ghost_spawn+sfx_wraith_alerted" },
+            { "hellift", "vfx_Potion_health_medium+sfx_Potion_health_Start" },
+            { "tyr", "vfx_perfectblock+sfx_perfectblock" },
+            { "bragi", "fx_FeastMeadowsEat" },
+            { "frigg", "fx_FoodSteam+sfx_gui_craftitem_cauldron_end" },
+            { "freyr", "vfx_Place_replant+sfx_staff_elder_grow" },
+            { "ullr", "vfx_arrowhit+sfx_arrow_hit" },
+            { "idun", "vfx_pickable_pick+sfx_pickable_pick" },
+            { "hel", "fx_summon_spirit_spawn+sfx_staffspiritcaller_summon" },
+            { "eir", "fx_DvergerMage_Support_hit+sfx_dverger_heal_finish" },
+            { "mimir", "fx_portal_connected+sfx_runestone_interact" },
+            { "skadi", "fx_iceshard_hit+sfx_ice_hit" },
+            { "heimdall", "fx_guardstone_activate" },
+            { "thor", "fx_Lightning+sfx_thunder" },
+            { "baldr", "fx_shield_start" },
+            { "hermod", "vfx_MeadHasty+sfx_dodge" },
+            { "odin", "fx_raven_despawn+sfx_raven_kaw" },
+            { "freyja", "fx_DvergerMage_Support_start" },
+            { "loki", "fx_perfectdodge+sfx_perfect_dodge" },
+            { "sigyn", "vfx_Poison+sfx_Poison_Start" },
+            { "vidarr", "fx_eikthyr_stomp" },
+            { "njord", "fx_land_water+sfx_land_water" },
+        };
+
+        // A point brought down to the ground under it (a stone's pillar has its middle up in the air).
+        internal static Vector3 OnGround(Vector3 at)
+        {
+            float ground;
+            if (ZoneSystem.instance != null && ZoneSystem.instance.GetGroundHeight(at, out ground)) at.y = ground;
+            return at;
+        }
+
+        // A moment ("found", "bind"...) or a god (a stone's id) where it happens.
+        internal static void Moment(string key, Vector3 at)
+        {
+            string set;
+            if (key != null && chosen.TryGetValue(key.ToLowerInvariant(), out set)) Play(set, at);
+        }
+
         // ---- choosing them: ssov_fx plays the candidates for each moment and god, one after another ----
 
         // The moments and the gods, each with a few of the game's effects to choose from (a set per line).

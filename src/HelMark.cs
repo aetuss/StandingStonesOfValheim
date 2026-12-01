@@ -34,7 +34,11 @@ namespace StandingStonesOfValheim
             if (marked && !seman.HaveStatusEffect(Hash))
             {
                 seman.AddStatusEffect(Hash, false, 0, 0f, 0);
-                if (tell) player.Message(MessageHud.MessageType.Center, "$ssov_hel_marked", 0, null);
+                if (tell)
+                {
+                    player.Message(MessageHud.MessageType.Center, "$ssov_hel_marked", 0, null);
+                    Effects.Moment("helmark", player.transform.position);
+                }
             }
             else if (!marked && seman.HaveStatusEffect(Hash)) seman.RemoveStatusEffect(Hash, true);
         }
@@ -45,6 +49,7 @@ namespace StandingStonesOfValheim
             StoneData.SetMarkUntil(player, 0);
             Refresh(player, false);
             player.Message(MessageHud.MessageType.Center, "$ssov_hel_lifted", 0, null);
+            Effects.Moment("hellift", player.transform.position);
             Plugin.Debug("Hel's mark lifted");
         }
 

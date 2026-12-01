@@ -59,11 +59,12 @@ namespace StandingStonesOfValheim
             if (player == null || player != Player.m_localPlayer || stone == null) return false;
             HoverChanged();
             bool first = StoneData.AddFound(player, stone.Id);
-            if (alt) Choose(player, stone);
-            else Read(player, stone);
+            bool chose = alt && Choose(player, stone, transform.position);
+            if (!alt) Read(player, stone);
             if (first)
             {
-                StoneEvents.FoundFirstTime(player, stone, transform.position);
+                // (Found and chosen at once, with trials off: the god's own effect is enough.)
+                StoneEvents.FoundFirstTime(player, stone, transform.position, !chose);
                 Trials.Give(player, stone);
             }
             // Each reading (and the first touch) asks the server where the next unfound stone lies.
@@ -93,40 +94,31 @@ namespace StandingStonesOfValheim
         }
 
         // At the stone (Shift+E): see SecondSlot.SlotFor for which slot it goes into.
-        internal static void Choose(Player player, Stone stone)
+        // Chosen at its stone, the god answers with its own effect there (Thor's lightning, Njord's splash...).
+        internal static bool Choose(Player player, Stone stone, Vector3 at)
         {
             if (!Trials.IsAwake(player, stone))
             {
                 player.Message(MessageHud.MessageType.Center, Texts.Get("ssov_asleep", Trials.Text(stone)), 0, null);
-                return;
+                return false;
             }
             string text;
             bool done = SecondSlot.Put(player, stone, SecondSlot.SlotFor(player, stone), out text);
             player.Message(MessageHud.MessageType.Center, text, 0, done ? Runes.Icon(stone) : null);
-            if (done) StoneEvents.PlayChooseEffect(player);
+            if (done) Effects.Moment(stone.Id, Effects.OnGround(at));
+            return done;
         }
     }
 
     static class StoneEvents
     {
-        static readonly string[] ChooseEffects = { "fx_GP_Activation", "sfx_runestone_activate" };
         static readonly System.Reflection.MethodInfo updateKnown = HarmonyLib.AccessTools.Method(typeof(Player), "UpdateKnownRecipesList");
 
-        internal static void PlayChooseEffect(Player player)
-        {
-            foreach (string name in ChooseEffects)
-            {
-                GameObject prefab = ZNetScene.instance != null ? ZNetScene.instance.GetPrefab(name) : null;
-                if (prefab == null) continue;
-                Object.Instantiate(prefab, player.transform.position, Quaternion.identity);
-                return;
-            }
-        }
-
         // The first time a character touches one of the god's stones.
-        internal static void FoundFirstTime(Player player, Stone stone, Vector3 at)
+        internal static void FoundFirstTime(Player player, Stone stone, Vector3 at, bool effect = true)
         {
             player.Message(MessageHud.MessageType.TopLeft, Texts.Get("ssov_found", stone.NameToken), 0, Runes.Icon(stone));
+            if (effect) Effects.Moment("found", Effects.OnGround(at));
             RefreshRecipes(player);
             Plugin.Debug(player.GetPlayerName() + " found " + stone.Id + " at " + at.ToString("F0"));
         }

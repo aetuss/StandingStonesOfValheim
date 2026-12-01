@@ -214,7 +214,7 @@ namespace StandingStonesOfValheim
             StatusEffect ward = player.GetSEMan().AddStatusEffect(BaldrWardHash, true, 0, 0f, 0);
             if (ward != null) ward.m_ttl = baldr.V(1);
             player.Message(MessageHud.MessageType.Center, "$ssov_baldr_saved", 0, null);
-            StoneEvents.PlayChooseEffect(player);
+            Effects.Moment("baldr", player.transform.position);
             Plugin.Debug("Baldr turned aside a blow of " + damage.ToString("F0"));
             return true;
         }
@@ -284,7 +284,7 @@ namespace StandingStonesOfValheim
                     break;
             }
             player.Message(MessageHud.MessageType.Center, "$" + stone.Key + "_called", 0, null);
-            StoneEvents.PlayChooseEffect(player);
+            Effects.Moment(stone.Id, player.transform.position); // the god's own effect, around the player
         }
 
         internal static void HealIfBlessed()
