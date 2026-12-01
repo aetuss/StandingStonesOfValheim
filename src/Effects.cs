@@ -10,6 +10,22 @@ namespace StandingStonesOfValheim
     // The game's own effects and sounds, played safely: a set is "name+name" (a visual and a sound, say).
     // Each copy is made local only (no network object), anything in it that could hurt (an area of damage,
     // a projectile, a spawner) is taken out before it wakes, and it's gone after a few seconds.
+    // Takes away an effect that has no timer of its own, the way the game takes away its own.
+    class FxCleanup : MonoBehaviour
+    {
+        void Start() { Invoke("Remove", 8f); }
+
+        void Remove()
+        {
+            ZNetView view = GetComponent<ZNetView>();
+            if (view != null && view.IsValid())
+            {
+                if (view.IsOwner() && ZNetScene.instance != null) ZNetScene.instance.Destroy(gameObject);
+            }
+            else Destroy(gameObject);
+        }
+    }
+
     static class Effects
     {
         const float Lifetime = 8f;
@@ -31,23 +47,44 @@ namespace StandingStonesOfValheim
             return prefab;
         }
 
-        static void PlayOne(string name, Vector3 at)
+        // "name" plays on the spot; "name@30" 30 m above it, looking down (a lightning flash is up in the sky).
+        static void PlayOne(string spec, Vector3 at)
         {
+            string name = spec;
+            float up = 0f;
+            int sep = spec.IndexOf('@');
+            if (sep > 0)
+            {
+                float.TryParse(spec.Substring(sep + 1), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out up);
+                name = spec.Substring(0, sep);
+            }
             GameObject prefab = Find(name);
             if (prefab == null)
             {
                 Plugin.Debug("Effect not found: " + name);
                 return;
             }
-            // Made inside an inactive holder, so nothing in it wakes before the harmful parts are out; and
-            // with the network switched off, so it stays this game's own.
+            at += Vector3.up * up;
+            Quaternion rotation = up > 0f ? Quaternion.LookRotation(Vector3.down) : Quaternion.identity;
+            bool harmful = prefab.GetComponentInChildren<Aoe>(true) != null || prefab.GetComponentInChildren<Projectile>(true) != null
+                || prefab.GetComponentInChildren<SpawnAbility>(true) != null;
+            if (!harmful)
+            {
+                // As the game makes its own effects (EffectList.Create): seen by the players around too, and
+                // gone by itself (or, for one without its own timer, after a few seconds).
+                GameObject made = Object.Instantiate(prefab, at, rotation);
+                if (made.GetComponentInChildren<TimedDestruction>() == null) made.AddComponent<FxCleanup>();
+                return;
+            }
+            // One with harmful parts: made inside an inactive holder, so nothing in it wakes before they are
+            // out, and with the network switched off, so it stays this game's own.
             GameObject holder = new GameObject("SSoV_FxHolder");
             holder.SetActive(false);
             bool net = ZNetView.m_forceDisableInit;
             ZNetView.m_forceDisableInit = true;
             try
             {
-                GameObject go = Object.Instantiate(prefab, at, Quaternion.identity, holder.transform);
+                GameObject go = Object.Instantiate(prefab, at, rotation, holder.transform);
                 foreach (MonoBehaviour script in go.GetComponentsInChildren<MonoBehaviour>(true))
                     if (script is Aoe || script is Projectile || script is SpawnAbility || script is TimedDestruction || script is ZSyncTransform)
                         Object.DestroyImmediate(script);
@@ -68,8 +105,9 @@ namespace StandingStonesOfValheim
         // happened, without a show on the screen. (Picked from the candidates below.)
         static readonly Dictionary<string, string> chosen = new Dictionary<string, string>
         {
-            { "found", "fx_ItemSparkles+sfx_achievement_unlocked" },
-            { "choose", "vfx_Potion_eitr_minor+sfx_runestone_activate" },   // at the altar (a god's own plays at its stone)
+            { "found", "fx_GP_Stone+sfx_achievement_unlocked" },          // when its text is closed
+            { "read", "sfx_runestone_interact" },                            // reading a stone, and opening the altar
+            { "choose", "fx_guardstone_activate" },                           // at the altar (a god's own plays at its stone)
             { "bind", "vfx_offering+sfx_offering" },
             { "awaken", "vfx_skilllevelup+sfx_levelup" },
             { "slot2", "fx_GP_Activation+sfx_runestone_activate" },
@@ -86,16 +124,31 @@ namespace StandingStonesOfValheim
             { "mimir", "fx_portal_connected+sfx_runestone_interact" },
             { "skadi", "fx_iceshard_hit+sfx_ice_hit" },
             { "heimdall", "fx_guardstone_activate" },
-            { "thor", "fx_Lightning+sfx_thunder" },
+            { "thor", "fx_Lightning@40+fx_lightningweapon_hit+sfx_thunder" },  // a flash in the sky, sparks at the stone
             { "baldr", "fx_shield_start" },
             { "hermod", "vfx_MeadHasty+sfx_dodge" },
-            { "odin", "fx_raven_despawn+sfx_raven_kaw" },
+            { "odin", "vfx_raven_feathers+fx_raven_despawn+sfx_raven_kaw" },
             { "freyja", "fx_DvergerMage_Support_start" },
             { "loki", "fx_perfectdodge+sfx_perfect_dodge" },
             { "sigyn", "vfx_Poison+sfx_Poison_Start" },
             { "vidarr", "fx_eikthyr_stomp" },
             { "njord", "fx_land_water+sfx_land_water" },
         };
+
+        // After the stone's text is closed (the first touch opens it, and an effect behind it goes unseen).
+        internal static void AfterReading(string key, Vector3 at)
+        {
+            Plugin.Instance.StartCoroutine(WhenRead(key, at));
+        }
+
+        static IEnumerator WhenRead(string key, Vector3 at)
+        {
+            float until = Time.time + 120f;
+            yield return null; // the text opens in this frame
+            while (TextViewer.instance != null && TextViewer.instance.IsVisible() && Time.time < until) yield return null;
+            yield return new WaitForSeconds(0.3f);
+            Moment(key, at);
+        }
 
         // A point brought down to the ground under it (a stone's pillar has its middle up in the air).
         internal static Vector3 OnGround(Vector3 at)
@@ -117,7 +170,7 @@ namespace StandingStonesOfValheim
         // The moments and the gods, each with a few of the game's effects to choose from (a set per line).
         internal static readonly KeyValuePair<string, string[]>[] Candidates =
         {
-            Pair("found", "sfx_runestone_interact", "fx_ItemSparkles+sfx_achievement_unlocked", "vfx_pick_wisp+sfx_glowworm_pickup", "vfx_Potion_eitr_minor+sfx_Potion_eitr_minor", "sfx_gui_craftitem_end"),
+            Pair("found", "fx_GP_Stone+sfx_achievement_unlocked", "sfx_runestone_interact", "fx_ItemSparkles+sfx_achievement_unlocked", "vfx_pick_wisp+sfx_glowworm_pickup", "vfx_Potion_eitr_minor+sfx_Potion_eitr_minor", "sfx_gui_craftitem_end"),
             Pair("choose", "fx_GP_Activation+sfx_runestone_activate", "fx_guardstone_activate", "vfx_Potion_eitr_minor+sfx_runestone_activate", "fx_shield_start+sfx_weapons_lightning_enable", "fx_DvergerMage_Support_start"),
             Pair("bind", "vfx_offering+sfx_offering", "fx_bossstone_activate_Eikthyr", "vfx_Place_cauldron+sfx_gui_craftitem_cauldron_end", "fx_guardstone_activate"),
             Pair("awaken", "vfx_skilllevelup+sfx_levelup", "vfx_HealthUpgrade", "fx_GP_Activation+sfx_runestone_activate", "fx_bossstone_activate_TheElder", "vfx_Firework_Sparkler+sfx_achievement_unlocked"),
@@ -135,10 +188,10 @@ namespace StandingStonesOfValheim
             Pair("mimir", "vfx_watersplash_bathtub", "fx_portal_connected+sfx_runestone_interact", "sfx_demister_start", "vfx_Potion_eitr_minor+sfx_Potion_eitr_minor"),
             Pair("skadi", "fx_fenring_icenova", "fx_iceshard_hit+sfx_ice_hit", "vfx_Frost+sfx_Frost_Start", "fx_frostcloud+sfx_frozenking_frozentwirl_wind", "fx_shield_start_frost"),
             Pair("heimdall", "sfx_fader_bell", "fx_guardstone_activate", "sfx_deepnorth_gate_activate", "fx_portal_connected", "sfx_hugin_kaw"),
-            Pair("thor", "fx_Lightning+sfx_thunder", "fx_lightningweapon_hit+sfx_weapons_lightning_impact", "fx_chainlightning_hit+sfx_staffthunderblood_thunder", "vfx_FireWork_ThunderStone", "fx_lightningstaffprojectile_hit+sfx_StaffLightning_fire"),
+            Pair("thor", "fx_Lightning@40+fx_lightningweapon_hit+sfx_thunder", "fx_JotunWitch_LightningBolt_Explosion+sfx_thunder", "fx_JotunWitch_LightningBolt_Trigger+fx_JotunWitch_LightningBolt_Explosion", "fx_chainlightning_hit+sfx_staffthunderblood_thunder", "vfx_FireWork_ThunderStone"),
             Pair("baldr", "fx_guardstone_shield", "vfx_StaffShield+sfx_stafffrostorbs_shield_spawn", "fx_shield_start", "vfx_shieldgenerator_startup+sfx_shieldgenerator_startup"),
             Pair("hermod", "vfx_LightFoot", "vfx_MeadHasty+sfx_dodge", "fx_perfectdodge+sfx_jotunwitch_flight", "sfx_frozenking_frozentwirl_wind"),
-            Pair("odin", "vfx_odin_despawn", "fx_raven_despawn+sfx_raven_kaw", "vfx_raven_feathers+sfx_raven_flap", "sfx_hugin_kaw+vfx_odin_despawn"),
+            Pair("odin", "vfx_raven_feathers+fx_raven_despawn+sfx_raven_kaw", "vfx_odin_despawn", "fx_raven_despawn+sfx_raven_kaw", "vfx_raven_feathers+sfx_raven_flap", "sfx_hugin_kaw+vfx_odin_despawn"),
             Pair("freyja", "vfx_raven_feathers+sfx_dverger_heal_start", "vfx_HealthUpgrade", "fx_DvergerMage_Support_start", "vfx_MeadStrength+sfx_Potion_health_Start"),
             Pair("loki", "vfx_Burning_green+sfx_UndeadBurn_Start", "fx_DvergerMage_Fire_hit", "fx_perfectdodge+sfx_perfect_dodge", "vfx_UndeadBurn", "fx_fireball_staff_explosion"),
             Pair("sigyn", "vfx_Poison+sfx_Poison_Start", "vfx_poisonarrow_hit+sfx_oozebomb_explode", "vfx_MeadSplash", "fx_BonemawSerpent_poisonbreath"),

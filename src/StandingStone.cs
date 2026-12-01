@@ -91,6 +91,7 @@ namespace StandingStonesOfValheim
             if (!Trials.IsAwake(player, stone))
                 text += "\n\n<color=#e0c080>" + Trials.Line(player, stone) + "</color>\n" + Texts.Get("ssov_trial_help");
             TextViewer.instance.ShowText(TextViewer.Style.Rune, Localization.instance.Localize(stone.NameToken), text, true);
+            Effects.Moment("read", player.transform.position);
         }
 
         // At the stone (Shift+E): see SecondSlot.SlotFor for which slot it goes into.
@@ -118,7 +119,8 @@ namespace StandingStonesOfValheim
         internal static void FoundFirstTime(Player player, Stone stone, Vector3 at, bool effect = true)
         {
             player.Message(MessageHud.MessageType.TopLeft, Texts.Get("ssov_found", stone.NameToken), 0, Runes.Icon(stone));
-            if (effect) Effects.Moment("found", Effects.OnGround(at));
+            // Seen once the stone's text (opened by this touch) is closed.
+            if (effect) Effects.AfterReading("found", Effects.OnGround(at));
             RefreshRecipes(player);
             Plugin.Debug(player.GetPlayerName() + " found " + stone.Id + " at " + at.ToString("F0"));
         }

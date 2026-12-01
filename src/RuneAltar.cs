@@ -160,6 +160,7 @@ namespace StandingStonesOfValheim
             if (player == null || player != Player.m_localPlayer) return false;
             if (!PrivateArea.CheckAccess(transform.position, 0f, true, false)) return true;
             AltarPanel.Open(player, transform.position);
+            Effects.Moment("read", transform.position);
             return true;
         }
 
