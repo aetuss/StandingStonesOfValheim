@@ -7,9 +7,6 @@ using UnityEngine;
 
 namespace StandingStonesOfValheim
 {
-    // The game's own effects and sounds, played safely: a set is "name+name" (a visual and a sound, say).
-    // Each copy is made local only (no network object), anything in it that could hurt (an area of damage,
-    // a projectile, a spawner) is taken out before it wakes, and it's gone after a few seconds.
     // Takes away an effect that has no timer of its own, the way the game takes away its own.
     class FxCleanup : MonoBehaviour
     {
@@ -26,18 +23,28 @@ namespace StandingStonesOfValheim
         }
     }
 
+    // The game's own effects and sounds, played safely: a set is "name+name" (a visual and a sound, say).
+    // They're made as the game makes its own; one with anything in it that could hurt (an area of damage, a
+    // projectile, a spawner) is made this game's own only, with those parts taken out before it wakes.
     static class Effects
     {
         const float Lifetime = 8f;
 
-        internal static void Play(string set, Vector3 at)
+        // What was made (for the self-check, which takes it away again after its photos).
+        internal static List<GameObject> Play(string set, Vector3 at)
         {
-            if (string.IsNullOrEmpty(set)) return;
+            List<GameObject> made = new List<GameObject>();
+            if (string.IsNullOrEmpty(set)) return made;
             foreach (string name in set.Split('+'))
             {
-                try { PlayOne(name.Trim(), at); }
+                try
+                {
+                    GameObject go = PlayOne(name.Trim(), at);
+                    if (go != null) made.Add(go);
+                }
                 catch (System.Exception e) { Plugin.Log.LogWarning("Effect " + name + " failed: " + e.Message); }
             }
+            return made;
         }
 
         internal static GameObject Find(string name)
@@ -48,7 +55,7 @@ namespace StandingStonesOfValheim
         }
 
         // "name" plays on the spot; "name@30" 30 m above it, looking down (a lightning flash is up in the sky).
-        static void PlayOne(string spec, Vector3 at)
+        static GameObject PlayOne(string spec, Vector3 at)
         {
             string name = spec;
             float up = 0f;
@@ -61,8 +68,8 @@ namespace StandingStonesOfValheim
             GameObject prefab = Find(name);
             if (prefab == null)
             {
-                Plugin.Debug("Effect not found: " + name);
-                return;
+                Plugin.Log.LogWarning("Effect not found: " + name);
+                return null;
             }
             at += Vector3.up * up;
             Quaternion rotation = up > 0f ? Quaternion.LookRotation(Vector3.down) : Quaternion.identity;
@@ -74,7 +81,7 @@ namespace StandingStonesOfValheim
                 // gone by itself (or, for one without its own timer, after a few seconds).
                 GameObject made = Object.Instantiate(prefab, at, rotation);
                 if (made.GetComponentInChildren<TimedDestruction>() == null) made.AddComponent<FxCleanup>();
-                return;
+                return made;
             }
             // One with harmful parts: made inside an inactive holder, so nothing in it wakes before they are
             // out, and with the network switched off, so it stays this game's own.
@@ -91,6 +98,7 @@ namespace StandingStonesOfValheim
                 go.transform.SetParent(null, true);
                 go.SetActive(true);
                 Object.Destroy(go, Lifetime);
+                return go;
             }
             finally
             {
@@ -124,7 +132,7 @@ namespace StandingStonesOfValheim
             { "mimir", "fx_portal_connected+sfx_runestone_interact" },
             { "skadi", "fx_iceshard_hit+sfx_ice_hit" },
             { "heimdall", "fx_guardstone_activate" },
-            { "thor", "fx_Lightning@40+fx_lightningweapon_hit+sfx_thunder" },  // a flash in the sky, sparks at the stone
+            { "thor", "lightningAOE+sfx_thunder" },                          // a real strike from the sky (its damage taken out)
             { "baldr", "fx_shield_start" },
             { "hermod", "vfx_MeadHasty+sfx_dodge" },
             { "odin", "vfx_raven_feathers+fx_raven_despawn+sfx_raven_kaw" },
@@ -188,7 +196,7 @@ namespace StandingStonesOfValheim
             Pair("mimir", "vfx_watersplash_bathtub", "fx_portal_connected+sfx_runestone_interact", "sfx_demister_start", "vfx_Potion_eitr_minor+sfx_Potion_eitr_minor"),
             Pair("skadi", "fx_fenring_icenova", "fx_iceshard_hit+sfx_ice_hit", "vfx_Frost+sfx_Frost_Start", "fx_frostcloud+sfx_frozenking_frozentwirl_wind", "fx_shield_start_frost"),
             Pair("heimdall", "sfx_fader_bell", "fx_guardstone_activate", "sfx_deepnorth_gate_activate", "fx_portal_connected", "sfx_hugin_kaw"),
-            Pair("thor", "fx_Lightning@40+fx_lightningweapon_hit+sfx_thunder", "fx_JotunWitch_LightningBolt_Explosion+sfx_thunder", "fx_JotunWitch_LightningBolt_Trigger+fx_JotunWitch_LightningBolt_Explosion", "fx_chainlightning_hit+sfx_staffthunderblood_thunder", "vfx_FireWork_ThunderStone"),
+            Pair("thor", "lightningAOE+sfx_thunder", "fx_Lightning@40+fx_lightningweapon_hit+sfx_thunder", "fx_JotunWitch_LightningBolt_Explosion+sfx_thunder", "fx_JotunWitch_LightningBolt_Trigger+fx_JotunWitch_LightningBolt_Explosion", "fx_chainlightning_hit+sfx_staffthunderblood_thunder", "vfx_FireWork_ThunderStone"),
             Pair("baldr", "fx_guardstone_shield", "vfx_StaffShield+sfx_stafffrostorbs_shield_spawn", "fx_shield_start", "vfx_shieldgenerator_startup+sfx_shieldgenerator_startup"),
             Pair("hermod", "vfx_LightFoot", "vfx_MeadHasty+sfx_dodge", "fx_perfectdodge+sfx_jotunwitch_flight", "sfx_frozenking_frozentwirl_wind"),
             Pair("odin", "vfx_raven_feathers+fx_raven_despawn+sfx_raven_kaw", "vfx_odin_despawn", "fx_raven_despawn+sfx_raven_kaw", "vfx_raven_feathers+sfx_raven_flap", "sfx_hugin_kaw+vfx_odin_despawn"),
@@ -241,6 +249,145 @@ namespace StandingStonesOfValheim
             Plugin.Log.LogInfo("ssov_fx " + text);
         }
 
+        // ---- the self-check: ssov_fx shots plays every set in turn in front of the player, photographs it
+        // three times (0.25 s, 0.9 s, 1.8 s after it starts) into one picture, and writes what it really did
+        // (particles, lights, sounds playing and how loud) to a report, so they can be judged without anyone
+        // watching and listening to each one. ----
+
+        static readonly float[] ShotTimes = { 0.25f, 0.9f, 1.8f };
+        const int ShotW = 480, ShotH = 270;
+
+        static string ShotsFolder()
+        {
+            return System.IO.Path.Combine(System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "StandingStonesOfValheim"), "fx");
+        }
+
+        static IEnumerator Shots(bool all)
+        {
+            List<KeyValuePair<string, string>> sets = new List<KeyValuePair<string, string>>();
+            foreach (KeyValuePair<string, string> pair in chosen) sets.Add(new KeyValuePair<string, string>("chosen_" + pair.Key, pair.Value));
+            if (all)
+                foreach (KeyValuePair<string, string[]> pair in Candidates)
+                    for (int i = 0; i < pair.Value.Length; i++)
+                        sets.Add(new KeyValuePair<string, string>(pair.Key + "_" + (i + 1), pair.Value[i]));
+            string folder = ShotsFolder();
+            System.IO.Directory.CreateDirectory(folder);
+            StringBuilder report = new StringBuilder();
+            Player player = Player.m_localPlayer;
+            Camera cam = Camera.main;
+            if (player == null || cam == null)
+            {
+                running = null;
+                yield break;
+            }
+            // Further out than for listening, so the player in front of the camera doesn't hide it.
+            Vector3 at = OnGround(player.transform.position + player.transform.forward * 7f);
+            for (int n = 0; n < sets.Count; n++)
+            {
+                if (Player.m_localPlayer == null) break;
+                string key = sets[n].Key, set = sets[n].Value;
+                Tell(Player.m_localPlayer, "shots " + (n + 1) + "/" + sets.Count + ": " + key);
+                float start = Time.time;
+                List<GameObject> made = Play(set, at);
+                Texture2D sheet = new Texture2D(ShotW * ShotTimes.Length, ShotH, TextureFormat.RGB24, false);
+                for (int s = 0; s < ShotTimes.Length; s++)
+                {
+                    while (Time.time - start < ShotTimes[s]) yield return null;
+                    yield return new WaitForEndOfFrame();
+                    if (s == 0) report.Append(key).Append("  [").Append(set).Append("]\n").Append(Describe(made));
+                    Texture2D shot = Shot(cam);
+                    if (shot != null)
+                    {
+                        sheet.SetPixels(s * ShotW, 0, ShotW, ShotH, shot.GetPixels());
+                        Object.Destroy(shot);
+                    }
+                }
+                sheet.Apply();
+                try { System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder, (n + 1).ToString("000") + "_" + key + ".png"), sheet.EncodeToPNG()); }
+                catch (System.Exception e) { Plugin.Log.LogWarning("ssov_fx shots: " + e.Message); }
+                Object.Destroy(sheet);
+                foreach (GameObject go in made) Remove(go);
+                yield return new WaitForSeconds(0.4f);
+            }
+            try { System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "report.txt"), report.ToString()); }
+            catch (System.Exception e) { Plugin.Log.LogWarning("ssov_fx shots: " + e.Message); }
+            if (Player.m_localPlayer != null) Tell(Player.m_localPlayer, "shots: done, " + sets.Count + " sets");
+            running = null;
+        }
+
+        // The camera's view without the HUD, small.
+        static Texture2D Shot(Camera cam)
+        {
+            if (cam == null) return null;
+            RenderTexture rt = RenderTexture.GetTemporary(ShotW, ShotH, 24);
+            RenderTexture before = cam.targetTexture, active = RenderTexture.active;
+            try
+            {
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                Texture2D tex = new Texture2D(ShotW, ShotH, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, ShotW, ShotH), 0, 0);
+                tex.Apply();
+                return tex;
+            }
+            finally
+            {
+                cam.targetTexture = before;
+                RenderTexture.active = active;
+                RenderTexture.ReleaseTemporary(rt);
+            }
+        }
+
+        // What a set really does a moment after it starts.
+        static string Describe(List<GameObject> made)
+        {
+            StringBuilder text = new StringBuilder();
+            if (made.Count == 0) text.Append("  NOTHING MADE (not found?)\n");
+            foreach (GameObject go in made)
+            {
+                if (go == null)
+                {
+                    text.Append("  (already gone)\n");
+                    continue;
+                }
+                int particles = 0, playing = 0, meshes = 0, lights = 0;
+                foreach (ParticleSystem ps in go.GetComponentsInChildren<ParticleSystem>())
+                {
+                    particles += ps.particleCount;
+                    if (ps.isPlaying) playing++;
+                }
+                foreach (Renderer r in go.GetComponentsInChildren<Renderer>())
+                    if (r.enabled && !(r is ParticleSystemRenderer)) meshes++;
+                float brightest = 0f;
+                foreach (Light l in go.GetComponentsInChildren<Light>())
+                    if (l.enabled)
+                    {
+                        lights++;
+                        brightest = Mathf.Max(brightest, l.intensity);
+                    }
+                text.Append("  ").Append(go.name.Replace("(Clone)", "")).Append(": particles ").Append(particles).Append(" (").Append(playing)
+                    .Append(" systems playing), meshes ").Append(meshes).Append(", lights ").Append(lights);
+                if (lights > 0) text.Append(" (brightest ").Append(brightest.ToString("0.0")).Append(")");
+                foreach (AudioSource a in go.GetComponentsInChildren<AudioSource>())
+                    text.Append(", sound ").Append(a.clip != null ? a.clip.name : "?").Append(a.isPlaying ? " playing" : " NOT playing")
+                        .Append(" vol ").Append(a.volume.ToString("0.00")).Append(" range ").Append(a.maxDistance.ToString("0"));
+                text.Append('\n');
+            }
+            return text.ToString();
+        }
+
+        static void Remove(GameObject go)
+        {
+            if (go == null) return;
+            ZNetView view = go.GetComponent<ZNetView>();
+            if (view != null && view.IsValid())
+            {
+                if (view.IsOwner() && ZNetScene.instance != null) ZNetScene.instance.Destroy(go);
+            }
+            else Object.Destroy(go);
+        }
+
         [HarmonyPatch(typeof(Terminal), "InitTerminal")]
         static class Command
         {
@@ -263,6 +410,14 @@ namespace StandingStonesOfValheim
                         if (key == "check")
                         {
                             Check(args.Context);
+                            return;
+                        }
+                        if (key == "shots")
+                        {
+                            if (running != null) Plugin.Instance.StopCoroutine(running);
+                            bool all = args.Length >= 3 && args[2].ToLowerInvariant() == "all";
+                            args.Context.AddString("ssov_fx shots: stand still, facing open ground. The pictures and report.txt go to " + ShotsFolder());
+                            running = Plugin.Instance.StartCoroutine(Shots(all));
                             return;
                         }
                         string[] sets = Of(key);
