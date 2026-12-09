@@ -59,12 +59,12 @@ namespace StandingStonesOfValheim
             if (player == null || player != Player.m_localPlayer || stone == null) return false;
             HoverChanged();
             bool first = StoneData.AddFound(player, stone.Id);
-            bool chose = alt && Choose(player, stone, transform.position);
+            bool chose = alt && Choose(player, stone, transform);
             if (!alt) Read(player, stone);
             if (first)
             {
                 // (Found and chosen at once, with trials off: the god's own effect is enough.)
-                StoneEvents.FoundFirstTime(player, stone, transform.position, !chose);
+                StoneEvents.FoundFirstTime(player, stone, transform, !chose);
                 Trials.Give(player, stone);
             }
             // Each reading (and the first touch) asks the server where the next unfound stone lies.
@@ -94,9 +94,19 @@ namespace StandingStonesOfValheim
             Effects.Moment("read", player.transform.position);
         }
 
+        // On the ground just in front of the stone's face, on the player's side: where an effect is seen past the
+        // player (the stone's own middle would be behind them).
+        internal static Vector3 InFront(Transform pillar, Player player)
+        {
+            Vector3 from = pillar.position, to = player.transform.position - from;
+            to.y = 0f;
+            Vector3 at = to.sqrMagnitude > 0.01f ? from + to.normalized * Mathf.Min(1.4f, to.magnitude * 0.6f) : from;
+            return Effects.OnGround(at);
+        }
+
         // At the stone (Shift+E): see SecondSlot.SlotFor for which slot it goes into.
         // Chosen at its stone, the god answers with its own effect there (Thor's lightning, Njord's splash...).
-        internal static bool Choose(Player player, Stone stone, Vector3 at)
+        internal static bool Choose(Player player, Stone stone, Transform pillar)
         {
             if (!Trials.IsAwake(player, stone))
             {
@@ -106,7 +116,11 @@ namespace StandingStonesOfValheim
             string text;
             bool done = SecondSlot.Put(player, stone, SecondSlot.SlotFor(player, stone), out text);
             player.Message(MessageHud.MessageType.Center, text, 0, done ? Runes.Icon(stone) : null);
-            if (done) Effects.Moment(stone.Id, Effects.OnGround(at));
+            if (done)
+            {
+                StoneFlare.At(pillar);
+                Effects.Moment(stone.Id, InFront(pillar, player));
+            }
             return done;
         }
     }
@@ -116,11 +130,12 @@ namespace StandingStonesOfValheim
         static readonly System.Reflection.MethodInfo updateKnown = HarmonyLib.AccessTools.Method(typeof(Player), "UpdateKnownRecipesList");
 
         // The first time a character touches one of the god's stones.
-        internal static void FoundFirstTime(Player player, Stone stone, Vector3 at, bool effect = true)
+        internal static void FoundFirstTime(Player player, Stone stone, Transform pillar, bool effect = true)
         {
+            Vector3 at = pillar.position;
             player.Message(MessageHud.MessageType.TopLeft, Texts.Get("ssov_found", stone.NameToken), 0, Runes.Icon(stone));
             // Seen once the stone's text (opened by this touch) is closed.
-            if (effect) Effects.AfterReading("found", Effects.OnGround(at));
+            if (effect) Effects.AfterReading("found", StandingStone.InFront(pillar, player), pillar);
             RefreshRecipes(player);
             Plugin.Debug(player.GetPlayerName() + " found " + stone.Id + " at " + at.ToString("F0"));
         }

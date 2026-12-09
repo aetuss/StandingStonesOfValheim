@@ -109,52 +109,54 @@ namespace StandingStonesOfValheim
 
         // ---- what plays when ----
 
-        // One clear set for each moment and each god, kept small: the player should see and hear what
-        // happened, without a show on the screen. (Picked from the candidates below.)
+        // One clear set for each moment and each god: the player should see and hear what happened, without
+        // a show on the screen. Picked from the candidates below by the self-check's photos and report
+        // (ssov_fx shots, 2026-12-09): only sets that really showed in the pictures, and sounds heard from
+        // more than a few metres. (A stone also flares its own rune when it's chosen or found: StoneFlare.)
         static readonly Dictionary<string, string> chosen = new Dictionary<string, string>
         {
-            { "found", "fx_GP_Stone+sfx_achievement_unlocked" },          // when its text is closed
-            { "read", "sfx_runestone_interact" },                            // reading a stone, and opening the altar
-            { "choose", "fx_guardstone_activate" },                           // at the altar (a god's own plays at its stone)
-            { "bind", "vfx_offering+sfx_offering" },
-            { "awaken", "vfx_skilllevelup+sfx_levelup" },
+            { "found", "fx_bossstone_activate_Eikthyr+sfx_achievement_unlocked" },  // a column of light, when its text is closed
+            { "read", "sfx_runestone_interact" },                                     // reading a stone, opening the altar
+            { "choose", "vfx_offering+sfx_runestone_activate" },                      // at the altar (a god's own plays at its stone)
+            { "bind", "fx_bossstone_activate_Yagluth+sfx_offering" },
+            { "awaken", "fx_bossstone_activate_TheElder+sfx_levelup" },
             { "slot2", "fx_GP_Activation+sfx_runestone_activate" },
-            { "helmark", "vfx_ghost_spawn+sfx_wraith_alerted" },
-            { "hellift", "vfx_Potion_health_medium+sfx_Potion_health_Start" },
-            { "tyr", "vfx_perfectblock+sfx_perfectblock" },
-            { "bragi", "fx_FeastMeadowsEat" },
-            { "frigg", "fx_FoodSteam+sfx_gui_craftitem_cauldron_end" },
+            { "helmark", "vfx_wraith_death+sfx_ghost_death" },
+            { "hellift", "fx_DvergerMage_Support_hit+sfx_Potion_health_Start" },
+            { "tyr", "vfx_perfectblock+sfx_metal_shield_blocked" },
+            { "bragi", "vfx_MeadStrength+fx_FeastMeadowsEat" },
+            { "frigg", "vfx_Place_cauldron+sfx_gui_craftitem_cauldron_end" },
             { "freyr", "vfx_Place_replant+sfx_staff_elder_grow" },
-            { "ullr", "vfx_arrowhit+sfx_arrow_hit" },
-            { "idun", "vfx_pickable_pick+sfx_pickable_pick" },
-            { "hel", "fx_summon_spirit_spawn+sfx_staffspiritcaller_summon" },
+            { "ullr", "vfx_frostarrow_hit+sfx_arrow_hit" },
+            { "idun", "vfx_Potion_stamina_medium+sfx_Potion_stamina_Start" },
+            { "hel", "vfx_wraith_death+sfx_wraith_alerted" },
             { "eir", "fx_DvergerMage_Support_hit+sfx_dverger_heal_finish" },
             { "mimir", "fx_portal_connected+sfx_runestone_interact" },
-            { "skadi", "fx_iceshard_hit+sfx_ice_hit" },
+            { "skadi", "fx_shield_start_frost+sfx_ice_hit" },
             { "heimdall", "fx_guardstone_activate" },
-            { "thor", "lightningAOE+sfx_thunder" },                          // a real strike from the sky (its damage taken out)
+            { "thor", "lightningAOE+sfx_staffthunderblood_thunder" },             // a real strike from the sky (its damage taken out)
             { "baldr", "fx_shield_start" },
-            { "hermod", "vfx_MeadHasty+sfx_dodge" },
-            { "odin", "vfx_raven_feathers+fx_raven_despawn+sfx_raven_kaw" },
-            { "freyja", "fx_DvergerMage_Support_start" },
-            { "loki", "fx_perfectdodge+sfx_perfect_dodge" },
-            { "sigyn", "vfx_Poison+sfx_Poison_Start" },
-            { "vidarr", "fx_eikthyr_stomp" },
-            { "njord", "fx_land_water+sfx_land_water" },
+            { "hermod", "vfx_LightFoot+sfx_frozenking_frozentwirl_wind" },
+            { "odin", "vfx_odin_despawn+fx_raven_despawn+sfx_raven_kaw" },
+            { "freyja", "vfx_HealthUpgrade" },
+            { "loki", "fx_DvergerMage_Fire_hit" },
+            { "sigyn", "vfx_poisonarrow_hit+sfx_oozebomb_explode" },
+            { "vidarr", "vfx_gdking_stomp+sfx_gameltroll_stomp_attack_impact" },
+            { "njord", "vfx_watersplash_longship+sfx_ship_waterimpact" },
         };
-
         // After the stone's text is closed (the first touch opens it, and an effect behind it goes unseen).
-        internal static void AfterReading(string key, Vector3 at)
+        internal static void AfterReading(string key, Vector3 at, Transform stone = null)
         {
-            Plugin.Instance.StartCoroutine(WhenRead(key, at));
+            Plugin.Instance.StartCoroutine(WhenRead(key, at, stone));
         }
 
-        static IEnumerator WhenRead(string key, Vector3 at)
+        static IEnumerator WhenRead(string key, Vector3 at, Transform stone)
         {
             float until = Time.time + 120f;
             yield return null; // the text opens in this frame
             while (TextViewer.instance != null && TextViewer.instance.IsVisible() && Time.time < until) yield return null;
             yield return new WaitForSeconds(0.3f);
+            if (stone != null) StoneFlare.At(stone);
             Moment(key, at);
         }
 

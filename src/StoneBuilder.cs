@@ -659,6 +659,38 @@ namespace StandingStonesOfValheim
     {
         public Transform m_pillar;
 
+        // The stone answers (chosen, found): the rune swells and a ring of its glow spreads from it, for a
+        // moment. Up on the pillar's face, above the player's head, so nothing hides it.
+        internal void Flare()
+        {
+            StopAllCoroutines();
+            StartCoroutine(Flaring());
+        }
+
+        System.Collections.IEnumerator Flaring()
+        {
+            SpriteRenderer rune = GetComponent<SpriteRenderer>();
+            if (rune == null) yield break;
+            Vector3 size = transform.localScale;
+            GameObject ring = new GameObject("SSoV_RuneFlare");
+            ring.transform.SetParent(transform, false);
+            ring.transform.localPosition = new Vector3(0f, 0f, -0.01f);
+            SpriteRenderer glow = ring.AddComponent<SpriteRenderer>();
+            glow.sprite = rune.sprite;
+            glow.sortingOrder = rune.sortingOrder + 1;
+            const float time = 1.4f;
+            for (float t = 0f; t < time; t += Time.deltaTime)
+            {
+                float k = t / time;
+                transform.localScale = size * (1f + 0.4f * Mathf.Sin(k * Mathf.PI)); // swells and settles
+                ring.transform.localScale = Vector3.one * (1f + 1.6f * k);            // the ring spreads...
+                glow.color = new Color(1f, 1f, 1f, 0.9f * (1f - k));                   // ...and fades
+                yield return null;
+            }
+            transform.localScale = size;
+            Destroy(ring);
+        }
+
         void Start()
         {
             if (m_pillar == null) return;
@@ -761,12 +793,36 @@ namespace StandingStonesOfValheim
             lamp = GetComponent<Light>();
         }
 
+        float flareUntil;
+
+        // A burst of the stone's light (chosen, found), day or night, fading back in a moment.
+        internal void Flare()
+        {
+            if (lamp == null) return;
+            lamp.intensity = 4f;
+            lamp.enabled = true;
+            flareUntil = Time.time + 1.5f;
+        }
+
         void Update()
         {
             if (lamp == null) return;
             float target = EnvMan.IsNight() ? NightIntensity : 0f;
-            lamp.intensity = Mathf.MoveTowards(lamp.intensity, target, Time.deltaTime * 0.3f);
+            float speed = Time.time < flareUntil ? 2.5f : 0.3f;
+            lamp.intensity = Mathf.MoveTowards(lamp.intensity, target, Time.deltaTime * speed);
             lamp.enabled = lamp.intensity > 0.01f;
+        }
+    }
+
+    // A stone answering the player: its runes flare and its light bursts (see RuneCarving, StoneGlow).
+    static class StoneFlare
+    {
+        internal static void At(Transform pillar)
+        {
+            Transform root = pillar != null ? pillar.parent : null;
+            if (root == null) return;
+            foreach (RuneCarving rune in root.GetComponentsInChildren<RuneCarving>()) rune.Flare();
+            foreach (StoneGlow light in root.GetComponentsInChildren<StoneGlow>()) light.Flare();
         }
     }
 }
