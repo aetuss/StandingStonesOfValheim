@@ -117,32 +117,32 @@ namespace StandingStonesOfValheim
         {
             { "found", "fx_bossstone_activate_Eikthyr+sfx_achievement_unlocked" },  // a column of light, when its text is closed
             { "read", "sfx_runestone_interact" },                                     // reading a stone, opening the altar
-            { "choose", "vfx_offering+sfx_runestone_activate" },                      // at the altar (a god's own plays at its stone)
+            { "choose", "fx_bossstone_activate_Eikthyr+sfx_runestone_activate" },                      // at the altar (a god's own plays at its stone)
             { "bind", "fx_bossstone_activate_Yagluth+sfx_offering" },
             { "awaken", "fx_bossstone_activate_TheElder+sfx_levelup" },
             { "slot2", "fx_GP_Activation+sfx_runestone_activate" },
             { "helmark", "vfx_wraith_death+sfx_ghost_death" },
             { "hellift", "fx_DvergerMage_Support_hit+sfx_Potion_health_Start" },
-            { "tyr", "vfx_perfectblock+sfx_metal_shield_blocked" },
-            { "bragi", "vfx_MeadStrength+fx_FeastMeadowsEat" },
-            { "frigg", "vfx_Place_cauldron+sfx_gui_craftitem_cauldron_end" },
-            { "freyr", "vfx_Place_replant+sfx_staff_elder_grow" },
-            { "ullr", "vfx_frostarrow_hit+sfx_arrow_hit" },
-            { "idun", "vfx_Potion_stamina_medium+sfx_Potion_stamina_Start" },
+            { "tyr", "fx_shield_start+sfx_metal_shield_blocked" },
+            { "bragi", "vfx_offering+vfx_MeadStrength+fx_FeastMeadowsEat" },
+            { "frigg", "vfx_offering+vfx_Place_cauldron+sfx_gui_craftitem_cauldron_end" },
+            { "freyr", "vfx_firetree_regrow+sfx_staff_elder_grow" },
+            { "ullr", "vfx_offering+vfx_frostarrow_hit+sfx_arrow_hit" },
+            { "idun", "vfx_offering+vfx_Potion_stamina_medium+sfx_Potion_stamina_Start" },
             { "hel", "vfx_wraith_death+sfx_wraith_alerted" },
             { "eir", "fx_DvergerMage_Support_hit+sfx_dverger_heal_finish" },
             { "mimir", "fx_portal_connected+sfx_runestone_interact" },
             { "skadi", "fx_shield_start_frost+sfx_ice_hit" },
             { "heimdall", "fx_guardstone_activate" },
             { "thor", "lightningAOE+sfx_staffthunderblood_thunder" },             // a real strike from the sky (its damage taken out)
-            { "baldr", "fx_shield_start" },
-            { "hermod", "vfx_LightFoot+sfx_frozenking_frozentwirl_wind" },
+            { "baldr", "fx_bossstone_activate_DragonQueen+sfx_shieldgenerator_startup" },
+            { "hermod", "vfx_offering+vfx_LightFoot+sfx_frozenking_frozentwirl_wind" },
             { "odin", "vfx_odin_despawn+fx_raven_despawn+sfx_raven_kaw" },
             { "freyja", "vfx_HealthUpgrade" },
             { "loki", "fx_DvergerMage_Fire_hit" },
-            { "sigyn", "vfx_poisonarrow_hit+sfx_oozebomb_explode" },
+            { "sigyn", "vfx_offering+vfx_poisonarrow_hit+sfx_oozebomb_explode" },
             { "vidarr", "vfx_gdking_stomp+sfx_gameltroll_stomp_attack_impact" },
-            { "njord", "vfx_watersplash_longship+sfx_ship_waterimpact" },
+            { "njord", "fx_WaterImpact_Big+vfx_watersplash_longship+sfx_ship_waterimpact" },
         };
         // After the stone's text is closed (the first touch opens it, and an effect behind it goes unseen).
         internal static void AfterReading(string key, Vector3 at, Transform stone = null)
@@ -299,7 +299,7 @@ namespace StandingStonesOfValheim
             // A standing stone in view: first, its flare and its god's own effect, as when it's chosen there.
             StandingStone near = null;
             foreach (StandingStone s in MapPins.Loaded)
-                if (s != null && Vector3.Distance(s.transform.position, cam.transform.position) < 35f
+                if (s != null && Vector3.Distance(s.transform.position, cam.transform.position) < 80f
                     && (near == null || Vector3.Distance(s.transform.position, cam.transform.position) < Vector3.Distance(near.transform.position, cam.transform.position)))
                     near = s;
             if (near != null && chosen.ContainsKey(near.m_stoneId.ToLowerInvariant()))
