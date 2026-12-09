@@ -259,6 +259,17 @@ namespace StandingStonesOfValheim
         static readonly float[] ShotTimes = { 0.25f, 0.9f, 1.8f };
         const int ShotW = 480, ShotH = 270;
 
+        const string StoneMark = "#stone";
+
+        // The ground where the camera's view meets it (or 8 m out).
+        static Vector3 AimPoint(Camera cam)
+        {
+            RaycastHit hit;
+            if (Physics.Raycast(cam.transform.position, cam.transform.forward, out hit, 40f, LayerMask.GetMask("terrain", "static_solid", "Default", "piece")))
+                return hit.point;
+            return OnGround(cam.transform.position + cam.transform.forward * 8f);
+        }
+
         static string ShotsFolder()
         {
             return System.IO.Path.Combine(System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "StandingStonesOfValheim"), "fx");
@@ -272,7 +283,8 @@ namespace StandingStonesOfValheim
                 foreach (KeyValuePair<string, string[]> pair in Candidates)
                     for (int i = 0; i < pair.Value.Length; i++)
                         sets.Add(new KeyValuePair<string, string>(pair.Key + "_" + (i + 1), pair.Value[i]));
-            string folder = ShotsFolder();
+            // Each run in a folder of its own, so runs don't mix.
+            string folder = System.IO.Path.Combine(ShotsFolder(), System.DateTime.Now.ToString("yyyyMMdd_HHmmss"));
             System.IO.Directory.CreateDirectory(folder);
             StringBuilder report = new StringBuilder();
             Player player = Player.m_localPlayer;
@@ -282,15 +294,30 @@ namespace StandingStonesOfValheim
                 running = null;
                 yield break;
             }
-            // Further out than for listening, so the player in front of the camera doesn't hide it.
-            Vector3 at = OnGround(player.transform.position + player.transform.forward * 7f);
+            // Where the camera looks (with freefly the camera is free of the player, who can't hide anything).
+            Vector3 at = AimPoint(cam);
+            // A standing stone in view: first, its flare and its god's own effect, as when it's chosen there.
+            StandingStone near = null;
+            foreach (StandingStone s in MapPins.Loaded)
+                if (s != null && Vector3.Distance(s.transform.position, cam.transform.position) < 35f
+                    && (near == null || Vector3.Distance(s.transform.position, cam.transform.position) < Vector3.Distance(near.transform.position, cam.transform.position)))
+                    near = s;
+            if (near != null && chosen.ContainsKey(near.m_stoneId.ToLowerInvariant()))
+                sets.Insert(0, new KeyValuePair<string, string>("stone_" + near.m_stoneId, StoneMark));
             for (int n = 0; n < sets.Count; n++)
             {
                 if (Player.m_localPlayer == null) break;
                 string key = sets[n].Key, set = sets[n].Value;
                 Tell(Player.m_localPlayer, "shots " + (n + 1) + "/" + sets.Count + ": " + key);
                 float start = Time.time;
-                List<GameObject> made = Play(set, at);
+                List<GameObject> made;
+                if (set == StoneMark && near != null)
+                {
+                    StoneFlare.At(near.transform);
+                    set = chosen[near.m_stoneId.ToLowerInvariant()];
+                    made = Play(set, StandingStone.InFront(near.transform, Player.m_localPlayer));
+                }
+                else made = Play(set, at);
                 Texture2D sheet = new Texture2D(ShotW * ShotTimes.Length, ShotH, TextureFormat.RGB24, false);
                 for (int s = 0; s < ShotTimes.Length; s++)
                 {
