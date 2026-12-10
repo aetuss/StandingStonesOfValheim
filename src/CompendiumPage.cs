@@ -78,11 +78,16 @@ namespace StandingStonesOfValheim
             page.Append("\n\n").Append(string.Format(Header, Texts.Get(key))).Append(Texts.Gap);
         }
 
+        // A stone: its name and kind, what it does (as its own text says it, with this character's numbers),
+        // and below that its trial or whether it's bound.
         static void Entry(StringBuilder page, Stone stone, string detail, bool gapBefore)
         {
             if (gapBefore) page.Append(Texts.SmallLine);
-            page.Append(Name(stone)).Append('\n');
-            page.Append("<indent=4%>").Append(Soft(Stone.KeepTogether(detail))).Append("</indent>\n");
+            string kind = Texts.Get("ssov_kind_" + stone.Kind.ToString().ToLowerInvariant());
+            if (kind.IndexOf(':') > 0) kind = kind.Substring(0, kind.IndexOf(':')); // "Güç taşı", not its whole note
+            page.Append(Name(stone)).Append("  <size=85%>").Append(Soft(kind)).Append("</size>\n");
+            page.Append("<indent=4%>").Append("<color=#ece6d8>").Append(stone.EffectText(false)).Append("</color>\n");
+            page.Append("<color=#e0c080>").Append(Stone.KeepTogether(detail)).Append("</color></indent>\n");
         }
 
         static string Soft(string text)

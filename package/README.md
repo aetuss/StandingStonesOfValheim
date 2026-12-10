@@ -14,7 +14,7 @@ Twenty standing stones, one for each of twenty gods, stand in the wilds of every
 - **Choose it** (Shift+E): once it's awake, it guides you from now on. One stone guides you at a time (two, once you open the **second slot**, below); choosing another is free, and you can change as often as you like. The chosen stone shows as a rune icon with your other effects; its tooltip (or the compendium's active effects) says what it does.
 - **Hints:** after you read a stone, its runes point towards the nearest stone of a god you haven't found yet, in the same land if there's one left there (a direction and a rough distance, no map pin).
 - **On your map:** like the game's traders, a stone you come near (50 m) shows on your map with its rune in white, and stays there.
-- **In the compendium:** a "Standing stones" page, right under Active effects, shows the stones you've found: the trials of the sleeping ones and how far along you are, the awake ones and whether they're bound to your altar, and your slots.
+- **In the compendium:** a "Standing stones" page, right under Active effects, shows the stones you've found and what each one does: the trials of the sleeping ones and how far along you are, the awake ones and whether they're bound to your altar, and your slots.
 - **Rune altar:** once you've found a stone, you can build a rune altar at home (Hammer, Misc: 20 stone, 10 wood). Bind each stone you've woken to it once, with an offering from that stone's land, and then choose any bound stone at the altar instead of travelling back to it.
 
 What you've found, bound and chosen belongs to your character, like your skills, and goes with you to other worlds.
