@@ -31,7 +31,8 @@ namespace StandingStonesOfValheim
         const float Lifetime = 8f;
 
         // What was made (for the self-check, which takes it away again after its photos).
-        internal static List<GameObject> Play(string set, Vector3 at)
+        // With follow, the effect moves with it (a power on the player goes along with them).
+        internal static List<GameObject> Play(string set, Vector3 at, Transform follow = null)
         {
             List<GameObject> made = new List<GameObject>();
             if (string.IsNullOrEmpty(set)) return made;
@@ -39,7 +40,7 @@ namespace StandingStonesOfValheim
             {
                 try
                 {
-                    GameObject go = PlayOne(name.Trim(), at);
+                    GameObject go = PlayOne(name.Trim(), at, follow);
                     if (go != null) made.Add(go);
                 }
                 catch (System.Exception e) { Plugin.Log.LogWarning("Effect " + name + " failed: " + e.Message); }
@@ -55,7 +56,7 @@ namespace StandingStonesOfValheim
         }
 
         // "name" plays on the spot; "name@30" 30 m above it, looking down (a lightning flash is up in the sky).
-        static GameObject PlayOne(string spec, Vector3 at)
+        static GameObject PlayOne(string spec, Vector3 at, Transform follow)
         {
             string name = spec;
             float up = 0f;
@@ -80,6 +81,7 @@ namespace StandingStonesOfValheim
                 // As the game makes its own effects (EffectList.Create): seen by the players around too, and
                 // gone by itself (or, for one without its own timer, after a few seconds).
                 GameObject made = Object.Instantiate(prefab, at, rotation);
+                if (follow != null) made.transform.SetParent(follow, true);
                 if (made.GetComponentInChildren<TimedDestruction>() == null) made.AddComponent<FxCleanup>();
                 return made;
             }
@@ -95,7 +97,7 @@ namespace StandingStonesOfValheim
                 foreach (MonoBehaviour script in go.GetComponentsInChildren<MonoBehaviour>(true))
                     if (script is Aoe || script is Projectile || script is SpawnAbility || script is TimedDestruction || script is ZSyncTransform)
                         Object.DestroyImmediate(script);
-                go.transform.SetParent(null, true);
+                go.transform.SetParent(follow, true);
                 go.SetActive(true);
                 Object.Destroy(go, Lifetime);
                 return go;
@@ -169,10 +171,10 @@ namespace StandingStonesOfValheim
         }
 
         // A moment ("found", "bind"...) or a god (a stone's id) where it happens.
-        internal static void Moment(string key, Vector3 at)
+        internal static void Moment(string key, Vector3 at, Transform follow = null)
         {
             string set;
-            if (key != null && chosen.TryGetValue(key.ToLowerInvariant(), out set)) Play(set, at);
+            if (key != null && chosen.TryGetValue(key.ToLowerInvariant(), out set)) Play(set, at, follow);
         }
 
         // ---- choosing them: ssov_fx plays the candidates for each moment and god, one after another ----

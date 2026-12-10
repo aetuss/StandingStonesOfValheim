@@ -94,14 +94,21 @@ namespace StandingStonesOfValheim
             Effects.Moment("read", player.transform.position);
         }
 
-        // On the ground just in front of the stone's face, on the player's side: where an effect is seen past the
-        // player (the stone's own middle would be behind them).
+        // On the ground right under the rune of the face the player is on, a little out from it: the middle of
+        // that face, wherever the player stands (a point toward the player drifted to the stone's edge when they
+        // stood to one side).
         internal static Vector3 InFront(Transform pillar, Player player)
         {
-            Vector3 from = pillar.position, to = player.transform.position - from;
-            to.y = 0f;
-            Vector3 at = to.sqrMagnitude > 0.01f ? from + to.normalized * Mathf.Min(1.4f, to.magnitude * 0.6f) : from;
-            return Effects.OnGround(at);
+            RuneCarving face = null;
+            Transform root = pillar != null ? pillar.parent : null;
+            if (root != null && player != null)
+                foreach (RuneCarving rune in root.GetComponentsInChildren<RuneCarving>())
+                    if (face == null || Vector3.Distance(rune.transform.position, player.transform.position) < Vector3.Distance(face.transform.position, player.transform.position))
+                        face = rune;
+            if (face == null) return Effects.OnGround(pillar != null ? pillar.position : player.transform.position);
+            Vector3 outward = -face.transform.forward; // a rune looks into its face
+            outward.y = 0f;
+            return Effects.OnGround(face.transform.position + outward.normalized * 0.9f);
         }
 
         // At the stone (Shift+E): see SecondSlot.SlotFor for which slot it goes into.
