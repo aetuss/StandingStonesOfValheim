@@ -23,6 +23,21 @@ namespace StandingStonesOfValheim
         }
     }
 
+    // Keeps an effect where something is (a power's effect goes along with the player) without being its child:
+    // a networked effect under the player would go with the player's object when it's taken away (death),
+    // and the game would still list it.
+    class FxFollow : MonoBehaviour
+    {
+        internal Transform Target;
+        internal Vector3 Offset;
+
+        void LateUpdate()
+        {
+            if (Target == null) { enabled = false; return; }
+            transform.position = Target.position + Offset;
+        }
+    }
+
     // The game's own effects and sounds, played safely: a set is "name+name" (a visual and a sound, say).
     // They're made as the game makes its own; one with anything in it that could hurt (an area of damage, a
     // projectile, a spawner) is made this game's own only, with those parts taken out before it wakes.
@@ -46,6 +61,26 @@ namespace StandingStonesOfValheim
                 catch (System.Exception e) { Plugin.Log.LogWarning("Effect " + name + " failed: " + e.Message); }
             }
             return made;
+        }
+
+        // Scripts that only make an effect seen or heard.
+        static readonly HashSet<string> KeptScripts = new HashSet<string> { "ZSFX", "LightFlicker", "LightLod", "CamShaker" };
+
+        // Anything in it that can hurt, burn, spawn or change the ground.
+        static bool Harmful(GameObject prefab)
+        {
+            return prefab.GetComponentInChildren<Aoe>(true) != null || prefab.GetComponentInChildren<Projectile>(true) != null
+                || prefab.GetComponentInChildren<SpawnAbility>(true) != null || prefab.GetComponentInChildren<ImpactEffect>(true) != null
+                || prefab.GetComponentInChildren<Fire>(true) != null || prefab.GetComponentInChildren<EffectArea>(true) != null
+                || prefab.GetComponentInChildren<TerrainOp>(true) != null;
+        }
+
+        static void Follow(GameObject go, Transform target)
+        {
+            if (target == null) return;
+            FxFollow follow = go.AddComponent<FxFollow>();
+            follow.Target = target;
+            follow.Offset = go.transform.position - target.position;
         }
 
         internal static GameObject Find(string name)
@@ -74,15 +109,16 @@ namespace StandingStonesOfValheim
             }
             at += Vector3.up * up;
             Quaternion rotation = up > 0f ? Quaternion.LookRotation(Vector3.down) : Quaternion.identity;
-            bool harmful = prefab.GetComponentInChildren<Aoe>(true) != null || prefab.GetComponentInChildren<Projectile>(true) != null
-                || prefab.GetComponentInChildren<SpawnAbility>(true) != null;
+            bool harmful = Harmful(prefab);
             if (!harmful)
             {
                 // As the game makes its own effects (EffectList.Create): seen by the players around too, and
                 // gone by itself (or, for one without its own timer, after a few seconds).
                 GameObject made = Object.Instantiate(prefab, at, rotation);
-                if (follow != null) made.transform.SetParent(follow, true);
-                if (made.GetComponentInChildren<TimedDestruction>() == null) made.AddComponent<FxCleanup>();
+                Follow(made, follow);
+                // Its own timer only if it's on the effect itself and starts on its own; else ours.
+                TimedDestruction timer = made.GetComponent<TimedDestruction>();
+                if (timer == null || !timer.m_triggerOnAwake || timer.m_timeout <= 0f) made.AddComponent<FxCleanup>();
                 return made;
             }
             // One with harmful parts: made inside an inactive holder, so nothing in it wakes before they are
@@ -94,10 +130,14 @@ namespace StandingStonesOfValheim
             try
             {
                 GameObject go = Object.Instantiate(prefab, at, rotation, holder.transform);
-                foreach (MonoBehaviour script in go.GetComponentsInChildren<MonoBehaviour>(true))
-                    if (script is Aoe || script is Projectile || script is SpawnAbility || script is TimedDestruction || script is ZSyncTransform)
-                        Object.DestroyImmediate(script);
-                go.transform.SetParent(follow, true);
+                // Only what is seen and heard stays (particles, lights and sounds aren't scripts): every
+                // script but the few that play them goes, whatever it is. A few passes, as one script can
+                // need another until that one is gone.
+                for (int pass = 0; pass < 4; pass++)
+                    foreach (MonoBehaviour script in go.GetComponentsInChildren<MonoBehaviour>(true))
+                        if (script != null && !KeptScripts.Contains(script.GetType().Name)) Object.DestroyImmediate(script);
+                go.transform.SetParent(null, true);
+                Follow(go, follow);
                 go.SetActive(true);
                 Object.Destroy(go, Lifetime);
                 return go;
@@ -158,6 +198,7 @@ namespace StandingStonesOfValheim
             yield return null; // the text opens in this frame
             while (TextViewer.instance != null && TextViewer.instance.IsVisible() && Time.time < until) yield return null;
             yield return new WaitForSeconds(0.3f);
+            if (Player.m_localPlayer == null || ZNetScene.instance == null) yield break; // left the game meanwhile
             if (stone != null) StoneFlare.At(stone);
             Moment(key, at);
         }
@@ -262,6 +303,7 @@ namespace StandingStonesOfValheim
         const int ShotW = 480, ShotH = 270;
 
         const string StoneMark = "#stone";
+        static Texture2D sheet;
 
         // The ground where the camera's view meets it (or 8 m out).
         static Vector3 AimPoint(Camera cam)
@@ -285,9 +327,6 @@ namespace StandingStonesOfValheim
                 foreach (KeyValuePair<string, string[]> pair in Candidates)
                     for (int i = 0; i < pair.Value.Length; i++)
                         sets.Add(new KeyValuePair<string, string>(pair.Key + "_" + (i + 1), pair.Value[i]));
-            // Each run in a folder of its own, so runs don't mix.
-            string folder = System.IO.Path.Combine(ShotsFolder(), System.DateTime.Now.ToString("yyyyMMdd_HHmmss"));
-            System.IO.Directory.CreateDirectory(folder);
             StringBuilder report = new StringBuilder();
             Player player = Player.m_localPlayer;
             Camera cam = Camera.main;
@@ -296,6 +335,9 @@ namespace StandingStonesOfValheim
                 running = null;
                 yield break;
             }
+            // Each run in a folder of its own, so runs don't mix.
+            string folder = System.IO.Path.Combine(ShotsFolder(), System.DateTime.Now.ToString("yyyyMMdd_HHmmss"));
+            System.IO.Directory.CreateDirectory(folder);
             // Where the camera looks (with freefly the camera is free of the player, who can't hide anything).
             Vector3 at = AimPoint(cam);
             // A standing stone in view: first, its flare and its god's own effect, as when it's chosen there.
@@ -320,7 +362,8 @@ namespace StandingStonesOfValheim
                     made = Play(set, StandingStone.InFront(near.transform, Player.m_localPlayer));
                 }
                 else made = Play(set, at);
-                Texture2D sheet = new Texture2D(ShotW * ShotTimes.Length, ShotH, TextureFormat.RGB24, false);
+                if (sheet != null) Object.Destroy(sheet); // one left by a run that was stopped
+                sheet = new Texture2D(ShotW * ShotTimes.Length, ShotH, TextureFormat.RGB24, false);
                 for (int s = 0; s < ShotTimes.Length; s++)
                 {
                     while (Time.time - start < ShotTimes[s]) yield return null;
@@ -337,6 +380,7 @@ namespace StandingStonesOfValheim
                 try { System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder, (n + 1).ToString("000") + "_" + key + ".png"), sheet.EncodeToPNG()); }
                 catch (System.Exception e) { Plugin.Log.LogWarning("ssov_fx shots: " + e.Message); }
                 Object.Destroy(sheet);
+                sheet = null;
                 foreach (GameObject go in made) Remove(go);
                 yield return new WaitForSeconds(0.4f);
             }
@@ -424,6 +468,8 @@ namespace StandingStonesOfValheim
         {
             static void Postfix()
             {
+                // A tool for making the mod, not for playing: only there with DebugLog on.
+                if (!Plugin.DebugLog.Value) return;
                 new Terminal.ConsoleCommand("ssov_fx",
                     "[moment or god] [number] - StandingStonesOfValheim: plays the effects to choose from (for testing). Without a name: the list; 'check': which are missing",
                     args =>
@@ -472,32 +518,41 @@ namespace StandingStonesOfValheim
 
             // Which candidates the game doesn't have, and which carry a network object or harmful parts
             // (taken out when played, but good to know).
+            // The chosen sets and every candidate: missing ones, and for each the scripts it carries, whether
+            // it goes the harmful way, saves into the world, and takes itself away (in the log).
             static void Check(Terminal context)
             {
                 int missing = 0, noted = 0;
+                List<KeyValuePair<string, string>> all = new List<KeyValuePair<string, string>>();
+                foreach (KeyValuePair<string, string> pair in chosen) all.Add(new KeyValuePair<string, string>("chosen_" + pair.Key, pair.Value));
                 foreach (KeyValuePair<string, string[]> pair in Candidates)
-                    foreach (string set in pair.Value)
-                        foreach (string raw in set.Split('+'))
+                    foreach (string set in pair.Value) all.Add(new KeyValuePair<string, string>(pair.Key, set));
+                foreach (KeyValuePair<string, string> pair in all)
+                    foreach (string raw in pair.Value.Split('+'))
+                    {
+                        string name = raw.Trim();
+                        int sep = name.IndexOf('@');
+                        if (sep > 0) name = name.Substring(0, sep);
+                        GameObject prefab = Find(name);
+                        if (prefab == null)
                         {
-                            string name = raw.Trim();
-                            GameObject prefab = Find(name);
-                            if (prefab == null)
-                            {
-                                missing++;
-                                context.AddString("missing: " + pair.Key + " " + name);
-                                Plugin.Log.LogInfo("ssov_fx missing: " + pair.Key + " " + name);
-                                continue;
-                            }
-                            List<string> parts = new List<string>();
-                            if (prefab.GetComponentInChildren<ZNetView>(true) != null) parts.Add("network");
-                            if (prefab.GetComponentInChildren<Aoe>(true) != null) parts.Add("Aoe");
-                            if (prefab.GetComponentInChildren<Projectile>(true) != null) parts.Add("Projectile");
-                            if (prefab.GetComponentInChildren<SpawnAbility>(true) != null) parts.Add("SpawnAbility");
-                            if (parts.Count == 0) continue;
-                            noted++;
-                            Plugin.Log.LogInfo("ssov_fx " + pair.Key + " " + name + ": " + string.Join(", ", parts.ToArray()));
+                            missing++;
+                            context.AddString("missing: " + pair.Key + " " + name);
+                            Plugin.Log.LogInfo("ssov_fx missing: " + pair.Key + " " + name);
+                            continue;
                         }
-                context.AddString("ssov_fx check: " + missing + " missing, " + noted + " with a network object or harmful parts (see the log).");
+                        noted++;
+                        HashSet<string> scripts = new HashSet<string>();
+                        foreach (MonoBehaviour script in prefab.GetComponentsInChildren<MonoBehaviour>(true))
+                            if (script != null) scripts.Add(script.GetType().Name);
+                        ZNetView view = prefab.GetComponent<ZNetView>();
+                        TimedDestruction timer = prefab.GetComponent<TimedDestruction>();
+                        Plugin.Log.LogInfo("ssov_fx " + pair.Key + " " + name + ": " + (Harmful(prefab) ? "HARMFUL (stripped copy) " : "") +
+                            (view != null ? "network" + (view.m_persistent ? " PERSISTENT" : "") + ", " : "") +
+                            (timer != null && timer.m_triggerOnAwake && timer.m_timeout > 0f ? "own timer " + timer.m_timeout.ToString("0.#") + " s" : "our cleanup") +
+                            "; scripts: " + string.Join(" ", new List<string>(scripts).ToArray()));
+                    }
+                context.AddString("ssov_fx check: " + missing + " missing, " + noted + " looked at (details in the log).");
             }
         }
     }

@@ -661,9 +661,21 @@ namespace StandingStonesOfValheim
 
         // The stone answers (chosen, found): the rune swells and a ring of its glow spreads from it, for a
         // moment. Up on the pillar's face, above the player's head, so nothing hides it.
+        Vector3 baseScale;
+        bool haveBase;
+        GameObject ring;
+
         internal void Flare()
         {
+            // A flare cut short by the next one: its size and ring are put right first.
             StopAllCoroutines();
+            if (!haveBase)
+            {
+                baseScale = transform.localScale;
+                haveBase = true;
+            }
+            transform.localScale = baseScale;
+            if (ring != null) Destroy(ring);
             StartCoroutine(Flaring());
         }
 
@@ -671,8 +683,8 @@ namespace StandingStonesOfValheim
         {
             SpriteRenderer rune = GetComponent<SpriteRenderer>();
             if (rune == null) yield break;
-            Vector3 size = transform.localScale;
-            GameObject ring = new GameObject("SSoV_RuneFlare");
+            Vector3 size = baseScale;
+            ring = new GameObject("SSoV_RuneFlare");
             ring.transform.SetParent(transform, false);
             ring.transform.localPosition = new Vector3(0f, 0f, -0.01f);
             SpriteRenderer glow = ring.AddComponent<SpriteRenderer>();
