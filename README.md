@@ -12,7 +12,7 @@ No asset bundle: each stone is a Jötunn location built when the game starts, fr
 
 ## Made with AI
 
-This mod was made with the help of AI: Claude, an AI model by Anthropic, was used to write its code and texts and to make its icon, all in code.
+AI was used to help develop this mod: Claude, an AI model by Anthropic, helped with its code and texts.
 
 ## License
 

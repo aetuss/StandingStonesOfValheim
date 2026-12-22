@@ -159,7 +159,7 @@ Found a bug or have an idea? Open an issue on [GitHub](https://github.com/aetuss
 
 ## Made with AI
 
-This mod was made with the help of AI: Claude, an AI model by Anthropic, was used to write its code and texts and to make its icon, all in code.
+AI was used to help develop this mod: Claude, an AI model by Anthropic, helped with its code and texts.
 
 ## License
 
