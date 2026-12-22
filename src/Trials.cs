@@ -439,7 +439,7 @@ namespace StandingStonesOfValheim
                 internal bool Unseen;
             }
 
-            [HarmonyPriority(Priority.First)]
+            [HarmonyPriority(int.MaxValue)] // (before Priority.First too, where that mod does it)
             static void Prefix(Character __instance, HitData hit, float ___m_backstabTime, out Before __state)
             {
                 __state = new Before();

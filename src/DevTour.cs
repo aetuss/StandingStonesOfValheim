@@ -73,6 +73,23 @@ namespace StandingStonesOfValheim
             if (errors.Count < 400) errors.Add((ours ? "[OURS] " : "") + line);
         }
 
+        // Presses the first button on the screen that says this (another mod's window in the way, or its list).
+        static bool Press(string says)
+        {
+            foreach (Button button in Object.FindObjectsByType<Button>(FindObjectsSortMode.None))
+            {
+                if (!button.isActiveAndEnabled || !button.interactable) continue;
+                foreach (TMPro.TMP_Text label in button.GetComponentsInChildren<TMPro.TMP_Text>())
+                    if (label.text != null && label.text.IndexOf(says, System.StringComparison.CurrentCultureIgnoreCase) >= 0)
+                    {
+                        Note("  pressed: " + label.text);
+                        button.onClick.Invoke();
+                        return true;
+                    }
+            }
+            return false;
+        }
+
         static IEnumerator Wait(float seconds) { yield return new WaitForSecondsRealtime(seconds); }
 
         static IEnumerator Picture(string name)
@@ -1111,6 +1128,7 @@ namespace StandingStonesOfValheim
         static IEnumerator Pages()
         {
             Note("PAGES");
+            if (Press("Seç")) yield return Wait(1.5f); // (Path of Valheiman asks a new character something)
             InventoryGui.instance.Show(null);
             yield return Wait(1.5f);
             InventoryGui.instance.OnOpenTexts();
@@ -1120,13 +1138,18 @@ namespace StandingStonesOfValheim
             TextsDialog.TextInfo page = null;
             List<TextsDialog.TextInfo> texts = Traverse.Create(dialog).Field("m_texts").GetValue<List<TextsDialog.TextInfo>>();
             foreach (TextsDialog.TextInfo t in texts) if (t.m_topic == title) page = t;
-            Check("the stones' page is in the compendium", page != null, texts.Count + " pages");
+            // (ImmersiveTrader empties the game's list into a window of its own)
+            bool elsewhere = false;
+            if (texts.Count == 0)
+                foreach (TMPro.TMP_Text label in Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None)) if (label.isActiveAndEnabled && label.text == title) elsewhere = true;
+            Check("the stones' page is in the compendium", page != null || elsewhere, elsewhere ? "in another mod's window" : texts.Count + " pages");
+            if (elsewhere) { Check("it opens there", Press(title)); yield return Wait(1f); yield return Picture("page_elsewhere"); }
             string topics = "";
             foreach (TextsDialog.TextInfo t in texts) topics += " | " + t.m_topic;
             Note("  pages:" + topics);
             int ours = 0;
             foreach (TextsDialog.TextInfo t in texts) if (t.m_topic == title) ours++;
-            Check("it's there once", ours == 1, ours.ToString());
+            Check("it's there once", ours == 1 || elsewhere, ours.ToString());
             yield return Picture("page_list");
             if (page != null)
             {
@@ -1168,7 +1191,12 @@ namespace StandingStonesOfValheim
             Note("  after: health " + (player != null ? player.GetHealth().ToString() : "gone"));
             Check("dies with Hel's stone", player == null || player.IsDead());
             float until = Time.realtimeSinceStartup + 90f;
-            while ((Player.m_localPlayer == null || Player.m_localPlayer.IsDead()) && Time.realtimeSinceStartup < until) yield return Wait(1f);
+            float press = Time.realtimeSinceStartup + 12f; // (BuminDeathRecap waits for its button)
+            while ((Player.m_localPlayer == null || Player.m_localPlayer.IsDead()) && Time.realtimeSinceStartup < until)
+            {
+                if (Time.realtimeSinceStartup > press) { press += 5f; if (!Press("canlan")) if (!Press("doğ")) Press("espawn"); }
+                yield return Wait(1f);
+            }
             yield return Wait(8f);
             player = Player.m_localPlayer;
             if (player == null) { Check("comes back", false); yield break; }
