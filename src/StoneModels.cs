@@ -27,6 +27,10 @@ namespace StandingStonesOfValheim
                     height = 2.78f;
                     size = 0.84f;
                     break;
+                case "Odin": case "Freyja": case "Loki": case "Sigyn":   // two-pointed, the rune in a ring
+                    height = 2.89f;
+                    size = 0.84f;
+                    break;
                 default:                                              // Tyr, Bragi, Frigg, Njord: the rounded head
                     height = 3.02f;
                     size = 0.95f;

@@ -34,10 +34,11 @@ class Stone:
     rows = ROWS
     rim = 0.05       # how much the outer edge is worn down
     middle = ()
+    horns = False
     frame = 7        # how near the lowered field's edge a thin mark is the frame's own drawn line (pixels)
 
     def __init__(self, name, picture, face, side, panel, ground, rune=None, side_picture=None, height=3.8,
-                 lowered=0.05, raised=0.055, thick=(0.70, 0.46), seed=1, speck=5.0, strips=2, side_w=SIDE_W, corner=2.6, middle=(), pale_side=False):
+                 lowered=0.05, raised=0.055, thick=(0.70, 0.46), seed=1, speck=5.0, strips=2, side_w=SIDE_W, corner=2.6, middle=(), pale_side=False, horns=False, gain=1.0):
         # speck: marks thinner than twice this (pixels) aren't figures. strips, side_w: the side's paint, once for
         # each side or one for both, and its width in the atlas (a broad face leaves less room).
         self.name, self.height, self.thick = name, height, thick
@@ -46,6 +47,9 @@ class Stone:
         # stone's: only its light and dark is taken, in this stone's own colour.
         self.speck, self.strips, self.side_w, self.corner = speck, strips, side_w, corner
         self.middle = [to_(p, face, self.rows) for p in middle]
+        # horns: its top has two points with a dip between them. gain: its paint made lighter (a stone drawn nearly
+        # black is a black shape in the game's shade).
+        self.horns = horns
         self.rand = random.Random(seed)
         pic = im.load(picture)
         x0, y0, x1, y1 = face
@@ -56,6 +60,8 @@ class Stone:
         to = lambda p: ((p[0] - x0) * k, (p[1] - y0) * k)
         self.paint = im.resize(pic[y0:y1, x0:x1], self.rows, self.W)
         self._outline(pic, face)
+        if gain != 1.0:
+            self.paint = np.clip(self.paint * gain, 0, 0.92)
         if rune is not None:
             (a, b), (c, d) = to(rune[:2]), to(rune[2:])
             self._unpaint(int(a), int(b), int(c), int(d))
@@ -110,7 +116,7 @@ class Stone:
             if len(xs) == 0:
                 left[y], right[y] = mid - 1, mid + 1
                 continue
-            if solid[y, mid]:          # the run through the middle: an icicle hanging clear of the edge isn't the stone
+            if solid[y, mid] and not self.horns:          # the run through the middle: an icicle hanging clear of the edge isn't the stone
                 gaps = np.nonzero(~solid[y])[0]
                 left[y] = gaps[gaps < mid].max(initial=-1) + 1
                 right[y] = gaps[gaps > mid].min(initial=solid.shape[1])
@@ -127,6 +133,17 @@ class Stone:
         self.right = np.interp(t, np.arange(n), right) * k
         xx = np.arange(self.W)[None, :]
         self.mask = (xx >= self.left[:, None]) & (xx <= self.right[:, None])
+        if self.horns:
+            w = solid.shape[1]
+            high = np.where(solid.any(0), solid.argmax(0), n).astype(np.float32)   # each column's first stone
+            p = np.pad(high, 3, mode="edge")
+            high = np.median(np.stack([p[i:i + w] for i in range(7)]), axis=0) + 2.4
+            c = (np.arange(self.W) + 0.5) * w / self.W - 0.5
+            self.high = np.interp(c, np.arange(w), high) * self.rows / n
+            a = int(np.argmin(self.high[:self.W // 2]))
+            b = self.W // 2 + int(np.argmin(self.high[self.W // 2:]))
+            self.peaks = (a, a + int(np.argmax(self.high[a:b])), b)
+            self.mask &= np.arange(self.rows)[:, None] >= self.high[None, :]
         top = int(np.argmax(self.right - self.left > 0.05 * self.W))
         self.top = top
         self.mask[:top] = False
@@ -241,10 +258,19 @@ class Stone:
     def contour(self):
         """The outline as points (col, row), from the ground on the left, over the top, to the ground on the right:
         its real corners only."""
-        pts = [(self.left[r], r) for r in range(self.rows - 1, self.top, -1)]
-        pts += [(self.right[r], r) for r in range(self.top, self.rows)]
-        pts = np.array(pts)
-        keep = {0, len(pts) - 1}
+        if self.horns:
+            a, dip, b = self.peaks
+            pts = [(self.left[r], r) for r in range(self.rows - 1, int(self.high[a]) + 2, -1) if self.left[r] < a]
+            first = len(pts)
+            pts += [(c, self.high[c]) for c in range(a, b + 1)]
+            pts += [(self.right[r], r) for r in range(int(self.high[b]) + 3, self.rows) if self.right[r] > b]
+            corners = [0, first, first + dip - a, first + b - a, len(pts) - 1]
+        else:
+            pts = [(self.left[r], r) for r in range(self.rows - 1, self.top, -1)]
+            pts += [(self.right[r], r) for r in range(self.top, self.rows)]
+            corners = [0, len(pts) // 2, len(pts) - 1]
+        pts = np.array(pts, dtype=np.float64)
+        keep = set(corners)
         def split(a, b):
             if b - a < 2:
                 return
@@ -258,10 +284,8 @@ class Stone:
                 keep.add(i)
                 split(a, i)
                 split(i, b)
-        top = len(pts) // 2
-        keep.add(top)
-        split(0, top)
-        split(top, len(pts) - 1)
+        for a, b in zip(corners, corners[1:]):
+            split(a, b)
         # long straight runs get points between, for the chips
         idx, out = sorted(keep), []
         for a, b in zip(idx, idx[1:]):

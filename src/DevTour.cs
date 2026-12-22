@@ -506,6 +506,7 @@ namespace StandingStonesOfValheim
         {
             foreach (string id in ids)
             {
+                if (id == "quick") continue; // (first word: by day only)
                 if (id == "altar") { yield return AltarLook(); continue; }
                 Stone stone = Stone.Find(id);
                 List<ZoneSystem.LocationInstance> places = stone != null ? Commands.Instances(stone) : null;
@@ -550,13 +551,11 @@ namespace StandingStonesOfValheim
                 yield return Shoot(cam, ground, f * 3.6f + r * 1.2f + Vector3.up * 1.7f, 0.2f, id + "_06_things_front");
                 yield return Shoot(cam, ground, f * 25f + Vector3.up * 5f, 1.7f, id + "_07_day_25m");
                 yield return Shoot(cam, ground, f * 60f + Vector3.up * 12f, 1.7f, id + "_08_day_60m");
-                foreach (KeyValuePair<string, Material> trial in id == ids[0] ? StoneModels.Trials(body.sharedMaterial) : new List<KeyValuePair<string, Material>>())
+                if (ids[0] == "quick")
                 {
-                    Material ours = body.sharedMaterial;
-                    body.sharedMaterial = trial.Value;
-                    yield return Shoot(cam, ground, f * 6.5f + Vector3.up * 1.8f, 1.7f, id + "_01_" + trial.Key + "_front");
-                    yield return Shoot(cam, ground, f * 2.4f + Vector3.up * 1.7f, 1.5f, id + "_05_" + trial.Key + "_close");
-                    body.sharedMaterial = ours;
+                    Weather("", 0.5f);
+                    GameCamera.instance.enabled = true;
+                    continue;
                 }
                 Weather("Clear", 0.99f);
                 yield return Wait(6f);
