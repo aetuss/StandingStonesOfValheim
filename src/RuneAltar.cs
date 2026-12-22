@@ -118,7 +118,7 @@ namespace StandingStonesOfValheim
             rune.layer = layer;
             rune.transform.SetParent(model.transform, false);
             rune.transform.localPosition = new Vector3(0f, 1.015f, 0f);
-            rune.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            rune.transform.localRotation = Quaternion.Euler(90f, 180f, 0f); // read from the piece's front
             rune.transform.localScale = Vector3.one * 0.30f;
             SpriteRenderer sprite = rune.AddComponent<SpriteRenderer>();
             sprite.sprite = Runes.Carving(Rune.Ansuz, new Color(0.65f, 0.8f, 1f), "Altar");

@@ -10,6 +10,7 @@ import _stone
 
 # (from the 3x enlargement of the carving, whose corner is (230, 310) in the picture)
 p = lambda x, y: (230 + x / 3, 310 + y / 3)
+_stone.Stone.frame = 14
 stone = _stone.Stone(
     "freyr", os.path.join(here, "art", "freyr.png"), face=(206, 73, 714, 684), side=(907, 74, 1072, 684),
     height=3.3, thick=(0.86, 0.58), strips=1, side_w=150, speck=2.4, seed=11,

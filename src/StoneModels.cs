@@ -69,7 +69,12 @@ namespace StandingStonesOfValheim
             foreach (MeshFilter filter in source.GetComponentsInChildren<MeshFilter>(true))
                 if (filter.name == "altar") mesh = filter.sharedMesh;
             if (mesh == null) return false;
-            if (Runes.CanDraw) material = Paint(from, "altar");
+            if (Runes.CanDraw)
+            {
+                material = Paint(from, "altar");
+                // (darker than the stones: it stands in the open, where a pale top turns all white in the sun)
+                if (material.HasProperty("_Color")) material.SetColor("_Color", new Color(0.74f, 0.71f, 0.66f));
+            }
             return true;
         }
 

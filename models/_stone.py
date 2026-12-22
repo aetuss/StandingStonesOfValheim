@@ -28,6 +28,7 @@ class Stone:
 
     rows = ROWS
     rim = 0.05       # how much the outer edge is worn down
+    frame = 7        # how near the lowered field's edge a thin mark is the frame's own drawn line (pixels)
 
     def __init__(self, name, picture, face, side, panel, ground, rune=None, side_picture=None, height=3.8,
                  lowered=0.05, raised=0.055, thick=(0.70, 0.46), seed=1, speck=5.0, strips=2, side_w=SIDE_W, corner=2.6):
@@ -163,7 +164,7 @@ class Stone:
         # small things left standing in the lowered ground (a crack's line, a speck) aren't figures
         figure = im.grow(im.shrink(inside & ~low, self.speck), self.speck) & inside & ~low
         # the panel's own frame: what touches its edge and is only its line
-        near_edge = im.distance(inside) < 7
+        near_edge = im.distance(inside) < self.frame
         figure &= ~(near_edge & ~im.grow(im.shrink(figure, 9.0), 9.0))
         low = im.blur((inside & ~figure).astype(np.float32), 2) > 0.5   # (its edge without teeth)
         figure = inside & ~low & im.grow(figure, 3)
