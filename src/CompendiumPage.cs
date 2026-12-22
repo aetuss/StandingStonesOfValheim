@@ -14,6 +14,8 @@ namespace StandingStonesOfValheim
     {
         const string Header = "<color=#E8C66A>{0}</color>";
 
+        // Last: other mods add their pages here too, or put the list in another order.
+        [HarmonyPriority(Priority.Last)]
         static void Postfix(List<TextsDialog.TextInfo> ___m_texts)
         {
             try { Add(___m_texts); }

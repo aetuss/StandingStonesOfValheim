@@ -105,7 +105,7 @@ namespace StandingStonesOfValheim
             Application.logMessageReceived += OnLog;
             Note("StandingStonesOfValheim " + Plugin.Version + ", " + what + ", character " + character + ", world " + world);
             foreach (KeyValuePair<string, BepInEx.PluginInfo> info in BepInEx.Bootstrap.Chainloader.PluginInfos) Note("  mod: " + info.Value.Metadata.Name + " " + info.Value.Metadata.Version);
-            float giveUp = Time.realtimeSinceStartup + 600f;
+            float giveUp = Time.realtimeSinceStartup + 1500f; // (a world made by another mod takes minutes)
             while (FejdStartup.instance == null || !Traverse.Create(FejdStartup.instance).Field("m_mainMenu").GetValue<GameObject>().activeInHierarchy)
             {
                 if (Time.realtimeSinceStartup > giveUp) { Check("main menu", false, "never came"); Quit(); yield break; }
@@ -1121,6 +1121,13 @@ namespace StandingStonesOfValheim
             List<TextsDialog.TextInfo> texts = Traverse.Create(dialog).Field("m_texts").GetValue<List<TextsDialog.TextInfo>>();
             foreach (TextsDialog.TextInfo t in texts) if (t.m_topic == title) page = t;
             Check("the stones' page is in the compendium", page != null, texts.Count + " pages");
+            string topics = "";
+            foreach (TextsDialog.TextInfo t in texts) topics += " | " + t.m_topic;
+            Note("  pages:" + topics);
+            int ours = 0;
+            foreach (TextsDialog.TextInfo t in texts) if (t.m_topic == title) ours++;
+            Check("it's there once", ours == 1, ours.ToString());
+            yield return Picture("page_list");
             if (page != null)
             {
                 Safe("page", () => Traverse.Create(dialog).Method("OnSelectText", new[] { typeof(TextsDialog.TextInfo) }).GetValue(page));
