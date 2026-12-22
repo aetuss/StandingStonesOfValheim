@@ -23,6 +23,10 @@ namespace StandingStonesOfValheim
                     height = 3.19f;
                     size = 0.92f;
                     break;
+                case "Thor": case "Baldr": case "Hermod": case "Vidarr":   // broad-shouldered, the rune in a ring
+                    height = 2.78f;
+                    size = 0.84f;
+                    break;
                 default:                                              // Tyr, Bragi, Frigg, Njord: the rounded head
                     height = 3.02f;
                     size = 0.95f;

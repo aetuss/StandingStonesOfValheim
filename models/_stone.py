@@ -110,7 +110,12 @@ class Stone:
             if len(xs) == 0:
                 left[y], right[y] = mid - 1, mid + 1
                 continue
-            left[y], right[y] = xs[0], xs[-1] + 1
+            if solid[y, mid]:          # the run through the middle: an icicle hanging clear of the edge isn't the stone
+                gaps = np.nonzero(~solid[y])[0]
+                left[y] = gaps[gaps < mid].max(initial=-1) + 1
+                right[y] = gaps[gaps > mid].min(initial=solid.shape[1])
+            else:
+                left[y], right[y] = xs[0], xs[-1] + 1
         # (inside the drawn dark line around it; a stray pixel smoothed over)
         def calm(v):
             p = np.pad(v, 2, mode="edge")
