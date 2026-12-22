@@ -538,7 +538,7 @@ namespace StandingStonesOfValheim
                 if (Hud.instance != null) Hud.instance.gameObject.SetActive(false);
                 Vector3 f = -root.forward, r = root.right;
                 Weather("Clear", 0.5f);
-                yield return Wait(4f);
+                yield return Wait(15f);
                 yield return Shoot(cam, ground, f * 6.5f + Vector3.up * 1.8f, 1.7f, id + "_01_day_front");
                 yield return Shoot(cam, ground, f * 5f + r * 4f + Vector3.up * 1.9f, 1.7f, id + "_02_day_turned");
                 yield return Shoot(cam, ground, r * 6.5f + Vector3.up * 1.9f, 1.7f, id + "_03_day_side");
@@ -547,9 +547,14 @@ namespace StandingStonesOfValheim
                 yield return Shoot(cam, ground, f * 2.2f + r * 0.3f + Vector3.up * 2.2f, 3f, id + "_06_day_rune");
                 yield return Shoot(cam, ground, f * 25f + Vector3.up * 5f, 1.7f, id + "_07_day_25m");
                 yield return Shoot(cam, ground, f * 60f + Vector3.up * 12f, 1.7f, id + "_08_day_60m");
-                Weather("Clear", 0.27f);
-                yield return Wait(4f);
-                yield return Shoot(cam, ground, f * 6f + r * 2f + Vector3.up * 1.8f, 1.7f, id + "_09_dawn");
+                foreach (KeyValuePair<string, Material> trial in id == ids[0] ? StoneModels.Trials(body.sharedMaterial) : new List<KeyValuePair<string, Material>>())
+                {
+                    Material ours = body.sharedMaterial;
+                    body.sharedMaterial = trial.Value;
+                    yield return Shoot(cam, ground, f * 6.5f + Vector3.up * 1.8f, 1.7f, id + "_01_" + trial.Key + "_front");
+                    yield return Shoot(cam, ground, f * 2.4f + Vector3.up * 1.7f, 1.5f, id + "_05_" + trial.Key + "_close");
+                    body.sharedMaterial = ours;
+                }
                 Weather("Clear", 0.99f);
                 yield return Wait(6f);
                 yield return Shoot(cam, ground, f * 6.5f + Vector3.up * 1.8f, 1.7f, id + "_10_night");
@@ -559,18 +564,6 @@ namespace StandingStonesOfValheim
                 Weather("Snow", 0.5f);
                 yield return Wait(12f);
                 yield return Shoot(cam, ground, f * 6f + r * 2f + Vector3.up * 1.8f, 1.7f, id + "_12_snow");
-                Material ours = body.sharedMaterial;
-                foreach (KeyValuePair<string, Material> trial in StoneModels.Trials(ours))
-                {
-                    body.material = trial.Value;
-                    Weather("Clear", 0.5f);
-                    yield return Wait(4f);
-                    yield return Shoot(cam, ground, f * 5f + r * 2.5f + Vector3.up * 1.8f, 1.7f, id + "_shader_" + trial.Key + "_day");
-                    Weather("Rain", 0.5f);
-                    yield return Wait(8f);
-                    yield return Shoot(cam, ground, f * 5f + r * 2.5f + Vector3.up * 1.8f, 1.7f, id + "_shader_" + trial.Key + "_rain");
-                }
-                body.sharedMaterial = ours;
                 Weather("", 0.5f);
                 GameCamera.instance.enabled = true;
             }

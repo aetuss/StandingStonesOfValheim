@@ -159,7 +159,7 @@ Found a bug or have an idea? Open an issue on [GitHub](https://github.com/aetuss
 
 ## Made with AI
 
-AI was used to help develop this mod: Claude, an AI model by Anthropic, helped with its code and texts.
+AI was used to help develop this mod: Claude, an AI model by Anthropic, helped with its code, texts and models, and Google's Gemini made the pictures the stones' carvings come from.
 
 ## License
 

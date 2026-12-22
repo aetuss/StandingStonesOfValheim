@@ -168,9 +168,10 @@ class Stone:
         h = im.blur(h, 1)
         # the drawn lines cut in: folds, fur, the braid, cracks
         cut = np.clip(im.blur(dark, 1) / 0.12, 0, 1)
-        h -= 0.012 * cut
+        h -= 0.007 * cut
         # soft light and dark of the paint, a hint of form
-        h += 0.02 * np.clip(im.blur(g, 3) - im.blur(g, 16), -0.25, 0.25)
+        form = im.blur(g, 5) - im.blur(g, 18)
+        h += 0.012 * np.sign(form) * np.clip(np.abs(form) - 0.015, 0, 0.2)   # (not the paint's own mottling)
         # the outer edge worn round
         e = im.blur(im.distance(self.mask).astype(np.float32), 5) * px
         w = 0.055

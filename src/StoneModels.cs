@@ -73,6 +73,7 @@ namespace StandingStonesOfValheim
             GameObject go = new GameObject("SSoV_Pillar_" + stone.Id);
             go.layer = LayerMask.NameToLayer("static_solid");
             go.transform.SetParent(parent, false);
+            go.transform.localRotation = Quaternion.Euler(0f, 180f, 0f); // the carving as it was drawn on the front, mirrored on the back
             go.AddComponent<MeshFilter>().sharedMesh = body.sharedMesh;
             MeshRenderer renderer = go.AddComponent<MeshRenderer>();
             MeshCollider collider = go.AddComponent<MeshCollider>();
@@ -94,52 +95,48 @@ namespace StandingStonesOfValheim
             if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", paint);
             if (m.HasProperty("_BumpMap")) m.SetTexture("_BumpMap", bump);
             if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 1f);
-            if (m.HasProperty("_Color")) m.SetColor("_Color", Color.white);
+            if (m.HasProperty("_MainTex")) { m.SetTextureScale("_MainTex", Vector2.one); m.SetTextureOffset("_MainTex", Vector2.zero); }
+            if (m.HasProperty("_Color")) m.SetColor("_Color", Tone);
             if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.12f);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+            // The rock's own moss off: it lay in blocky green patches over the carving (the stone has its moss painted on).
+            if (m.HasProperty("_MossAlpha")) m.SetFloat("_MossAlpha", 0f);
             m.EnableKeyword("_NORMALMAP");
         }
 
-        static Shader standard;
+        // A little darker and warmer than drawn: the game's shade is a strong blue, and a pale grey stone turned
+        // all blue in it.
+        static readonly Color Tone = new Color(0.96f, 0.91f, 0.82f);
 
-        // (Shader.Find doesn't find it in the game: it's among the game's loaded things.)
+        static Material rock;
+
+        // The game's own rock material (rain wets it, snow lies on it); without it, the
+        // Standard shader. (Shader.Find doesn't find that in the game: it's among the game's loaded things.)
         static Material Base()
         {
-            if (standard == null)
-                foreach (Shader shader in Resources.FindObjectsOfTypeAll<Shader>())
-                    if (shader != null && shader.name == "Standard") { standard = shader; break; }
-            if (standard == null) standard = Shader.Find("Standard");
-            return new Material(standard);
+            if (rock == null)
+            {
+                GameObject prefab = Jotunn.Managers.PrefabManager.Instance.GetPrefab("Rock_3");
+                if (prefab != null)
+                    foreach (MeshRenderer r in prefab.GetComponentsInChildren<MeshRenderer>(true))
+                        if (r.sharedMaterial != null && r.sharedMaterial.shader != null && r.sharedMaterial.shader.name == "Custom/StaticRock") { rock = r.sharedMaterial; break; }
+            }
+            if (rock != null) return new Material(rock);
+            Shader standard = null;
+            foreach (Shader shader in Resources.FindObjectsOfTypeAll<Shader>())
+                if (shader != null && shader.name == "Standard") { standard = shader; break; }
+            return new Material(standard != null ? standard : Shader.Find("Standard"));
         }
 
 #if SSOV_DEV
-        // Development only: the same pictures on each of the game's own shaders that could carry them, to choose by.
+        // Development only: the stone in other tones, to choose by.
         internal static List<KeyValuePair<string, Material>> Trials(Material ours)
         {
             List<KeyValuePair<string, Material>> list = new List<KeyValuePair<string, Material>>();
-            foreach (string prefab in new[] { "stone_wall_1x1", "Vegvisir_Eikthyr", "Rock_3", "blackmarble_1x1" })
-            {
-                GameObject go = ZNetScene.instance.GetPrefab(prefab);
-                if (go == null) go = Jotunn.Managers.PrefabManager.Instance.GetPrefab(prefab);
-                Renderer r = go != null ? go.GetComponentInChildren<MeshRenderer>(true) : null;
-                if (r == null || r.sharedMaterial == null) continue;
-                Material m = new Material(r.sharedMaterial);
-                string text = prefab + ": " + r.sharedMaterial.name + " on " + m.shader.name + ";";
-                for (int i = 0; i < m.shader.GetPropertyCount(); i++)
-                {
-                    string p = m.shader.GetPropertyName(i);
-                    UnityEngine.Rendering.ShaderPropertyType type = m.shader.GetPropertyType(i);
-                    if (type == UnityEngine.Rendering.ShaderPropertyType.Texture) text += " " + p + "=" + (m.GetTexture(p) != null ? m.GetTexture(p).name : "-");
-                    else if (type == UnityEngine.Rendering.ShaderPropertyType.Color) text += " " + p + "=" + m.GetColor(p);
-                    else if (type != UnityEngine.Rendering.ShaderPropertyType.Vector) text += " " + p + "=" + m.GetFloat(p).ToString("0.###");
-                }
-                text += "; keywords " + string.Join(" ", m.shaderKeywords);
-                Dress(m, ours.GetTexture("_MainTex") as Texture2D, ours.GetTexture("_BumpMap") as Texture2D);
-                if (m.HasProperty("_MainTex")) { m.SetTextureScale("_MainTex", Vector2.one); m.SetTextureOffset("_MainTex", Vector2.zero); }
-                if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", Color.black);
-                list.Add(new KeyValuePair<string, Material>(prefab, m));
-                Plugin.Log.LogInfo("Shader trial " + text);
-            }
+            Material bare = new Material(ours);
+            bare.SetTexture("_MossTex", null);
+            bare.SetFloat("_MossBlend", 0f);
+            list.Add(new KeyValuePair<string, Material>("nomosstex", bare));
             return list;
         }
 #endif
