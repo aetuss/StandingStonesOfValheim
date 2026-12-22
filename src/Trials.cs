@@ -427,22 +427,37 @@ namespace StandingStonesOfValheim
         }
 
         // A sneak attack: the game marks the creature's backstab time when it lands one (on the game that owns
-        // the creature); the attacker is told.
+        // the creature); the attacker is told. A mod may take the game's sneak attacks away (Path of Valheiman
+        // does), and Loki's trial could never be passed: so a blow that hurt a creature which hadn't noticed
+        // anyone, by the game's own rule for one, counts too. That is looked at before the other mods.
         [HarmonyPatch(typeof(Character), "RPC_Damage")]
         static class BackstabPatch
         {
-            static void Prefix(float ___m_backstabTime, out float __state)
+            internal struct Before
             {
-                __state = ___m_backstabTime;
+                internal float Time, Health;
+                internal bool Unseen;
             }
 
-            static void Postfix(Character __instance, HitData hit, float ___m_backstabTime, float __state)
+            [HarmonyPriority(Priority.First)]
+            static void Prefix(Character __instance, HitData hit, float ___m_backstabTime, out Before __state)
+            {
+                __state = new Before();
+                __state.Time = ___m_backstabTime;
+                if (hit == null || hit.m_backstabBonus <= 1f || Time.time - ___m_backstabTime <= 300f || !(hit.GetAttacker() is Player)) return;
+                BaseAI ai = __instance.GetBaseAI();
+                __state.Unseen = ai != null && !ai.IsAlerted();
+                __state.Health = __instance.GetHealth();
+            }
+
+            static void Postfix(Character __instance, HitData hit, float ___m_backstabTime, Before __state)
             {
                 if (hit == null) return;
                 Player attacker = hit.GetAttacker() as Player;
                 if (attacker == null) return;
                 Remember(__instance, attacker, hit.m_skill);
-                if (__instance.IsTamed() || ___m_backstabTime == __state) return;
+                if (__instance.IsTamed()) return;
+                if (___m_backstabTime == __state.Time && !(__state.Unseen && __instance.GetHealth() < __state.Health)) return;
                 TrialEvents.Send(attacker, TrialEvents.Backstab, 0, 0f);
             }
         }

@@ -128,10 +128,12 @@ namespace StandingStonesOfValheim
             }
         }
 
-        // Max health and stamina come from food; Loki's cost and Hel's mark take their share of the total.
+        // Max health and stamina come from food; Loki's cost and Hel's mark take their share of the total. Last of
+        // all: Path of Valheiman works the total out anew after the game, and the share taken before it was given back.
         [HarmonyPatch(typeof(Player), "GetTotalFoodValue")]
         static class FoodValuePatch
         {
+            [HarmonyPriority(Priority.Last)]
             static void Postfix(Player __instance, ref float hp, ref float stamina)
             {
                 if (__instance != Player.m_localPlayer) return;
@@ -388,6 +390,7 @@ namespace StandingStonesOfValheim
         [HarmonyPatch(typeof(SEMan), "ModifyRunStaminaDrain")]
         static class DrainPatch
         {
+            [HarmonyPriority(Priority.Last)] // (Path of Valheiman asks more for the speed)
             static void Postfix(SEMan __instance, ref float drain)
             {
                 if (__instance.HaveStatusEffect(Powers.HermodHash)) drain = 0f;

@@ -151,10 +151,14 @@ namespace StandingStonesOfValheim
             }
             Safely(true);
             yield return Wait(25f); // (the stones of an existing world are looked for 10 s after it loads)
-            Note("in the world");
+            // (a new character's first flight: nothing hurts them, and no window stays open)
+            float landed = Time.realtimeSinceStartup + 180f;
+            while ((Player.m_localPlayer.InIntro() || Player.m_localPlayer.InCutscene()) && Time.realtimeSinceStartup < landed) yield return Wait(1f);
+            Note("in the world, flying " + Player.m_localPlayer.InIntro());
             if (what == "old_make") yield return OldMake();
 #if !SSOV_OLD
             else if (what == "old_check") yield return OldCheck();
+            else if (what == "death") { StoneData.AddFound(Player.m_localPlayer, "Hel"); StoneData.AddAwake(Player.m_localPlayer, "Hel"); yield return Death(); }
             else if (what.StartsWith("look ")) yield return Looks(what.Substring(5).Split(' '));
             else if (what.StartsWith("things ")) yield return Things(what.Substring(7).Split(' '));
             else yield return All(what == "full");
@@ -387,6 +391,8 @@ namespace StandingStonesOfValheim
 
             Character asleep = Spawn("Troll", 8f);
             yield return Wait(1f);
+            BaseAI ai = asleep.GetComponent<BaseAI>();
+            Note("  the troll: alerted " + (ai != null && ai.IsAlerted()) + ", last sneak attack " + Traverse.Create(asleep).Field("m_backstabTime").GetValue<float>() + ", now " + Time.time + ", health " + asleep.GetHealth());
             Safe("sneak attack", () =>
             {
                 HitData stab = Blow(5f, Skills.SkillType.Knives, player, asleep.transform.position);
@@ -394,6 +400,7 @@ namespace StandingStonesOfValheim
                 asleep.Damage(stab);
             });
             yield return Wait(1f);
+            Note("  after: last sneak attack " + (asleep != null ? Traverse.Create(asleep).Field("m_backstabTime").GetValue<float>() : -1f) + ", health " + (asleep != null ? asleep.GetHealth() : -1f));
             Check("a sneak attack wakes Loki", StoneData.IsAwake(player, "Loki"));
             if (asleep != null) ZNetScene.instance.Destroy(asleep.gameObject);
 
@@ -1144,8 +1151,11 @@ namespace StandingStonesOfValheim
             player.GetInventory().AddItem(ObjectDB.instance.GetItemPrefab("Wood"), 5);
             Vector3 grave = player.transform.position;
             player.SetGodMode(false);
+            player.SetGhostMode(false); // (the game keeps a ghost at 1 health)
+            Note("  before: health " + player.GetHealth() + " of " + player.GetMaxHealth() + ", ward " + player.GetSEMan().HaveStatusEffect(Powers.BaldrWardHash) + ", god " + player.InGodMode() + ", dodging " + player.IsDodgeInvincible() + ", moving to another place " + player.IsTeleporting() + ", in a scene "  + player.InCutscene() + ", in a menu " + (InventoryGui.IsVisible() || Minimap.IsOpen()));
             Safe("death", () => player.Damage(Blow(100000f, Skills.SkillType.None, null, player.transform.position)));
             yield return Wait(2f);
+            Note("  after: health " + (player != null ? player.GetHealth().ToString() : "gone"));
             Check("dies with Hel's stone", player == null || player.IsDead());
             float until = Time.realtimeSinceStartup + 90f;
             while ((Player.m_localPlayer == null || Player.m_localPlayer.IsDead()) && Time.realtimeSinceStartup < until) yield return Wait(1f);
