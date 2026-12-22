@@ -155,6 +155,7 @@ namespace StandingStonesOfValheim
             if (what == "old_make") yield return OldMake();
 #if !SSOV_OLD
             else if (what == "old_check") yield return OldCheck();
+            else if (what.StartsWith("look ")) yield return Looks(what.Substring(5).Split(' '));
             else yield return All(what == "full");
 #endif
             Quit();
@@ -497,6 +498,99 @@ namespace StandingStonesOfValheim
                 Check(stone.Id + " on the map", StoneData.SeenHere(player).Contains(stone.Id + ":"));
                 if (GameCamera.instance != null) GameCamera.instance.enabled = true;
             }
+        }
+
+        // ---- how a stone's model looks: by day, at night, in rain and snow, near and far, and on each of the game's shaders ----
+
+        static IEnumerator Looks(string[] ids)
+        {
+            foreach (string id in ids)
+            {
+                Stone stone = Stone.Find(id);
+                List<ZoneSystem.LocationInstance> places = stone != null ? Commands.Instances(stone) : null;
+                if (places == null || places.Count == 0) { Check(id, false, "no such stone here"); continue; }
+                Player player = Player.m_localPlayer;
+                Vector3 at = places[0].m_position;
+                player.TeleportTo(at + new Vector3(7f, 1f, 7f), Quaternion.identity, true);
+                yield return Arrived();
+                yield return Wait(5f);
+                StandingStone here = null;
+                foreach (StandingStone s in MapPins.Loaded)
+                    if (s != null && s.m_stoneId == id && Utils.DistanceXZ(s.transform.position, at) < 20f) here = s;
+                if (here == null) { Check(id + "'s stone", false, "not built"); continue; }
+                Transform root = here.transform.parent;
+                MeshRenderer body = here.GetComponent<MeshRenderer>();
+                Check(id + " has its own model", body != null && here.name.StartsWith("SSoV_Pillar_"));
+                if (body == null) continue;
+                foreach (RuneCarving rune in root.GetComponentsInChildren<RuneCarving>())
+                    Note("  rune at " + root.InverseTransformPoint(rune.transform.position).ToString("F2") + ", pillar bounds " + body.bounds.size.ToString("F2"));
+                // whether a player is stopped by it: a ball of a player's size thrown at each side
+                foreach (Vector3 way in new[] { root.forward, -root.forward, root.right, -root.right })
+                {
+                    RaycastHit hit;
+                    bool stopped = Physics.SphereCast(here.transform.position + Vector3.up * 1f - way * 4f, 0.35f, way, out hit, 4f, LayerMask.GetMask("static_solid"));
+                    Check(id + " stops a player", stopped && hit.collider.transform.IsChildOf(root), stopped ? hit.distance.ToString("F2") + " m, " + hit.collider.name : "went through");
+                }
+                Camera cam = Utils.GetMainCamera();
+                Vector3 ground = Effects.OnGround(here.transform.position);
+                player.transform.position = Effects.OnGround(here.transform.position + root.right * 9f) + Vector3.up * 0.2f;
+                GameCamera.instance.enabled = false;
+                if (Hud.instance != null) Hud.instance.gameObject.SetActive(false);
+                Vector3 f = -root.forward, r = root.right;
+                Weather("Clear", 0.5f);
+                yield return Wait(4f);
+                yield return Shoot(cam, ground, f * 6.5f + Vector3.up * 1.8f, 1.7f, id + "_01_day_front");
+                yield return Shoot(cam, ground, f * 5f + r * 4f + Vector3.up * 1.9f, 1.7f, id + "_02_day_turned");
+                yield return Shoot(cam, ground, r * 6.5f + Vector3.up * 1.9f, 1.7f, id + "_03_day_side");
+                yield return Shoot(cam, ground, -f * 6.5f + Vector3.up * 1.8f, 1.7f, id + "_04_day_back");
+                yield return Shoot(cam, ground, f * 2.4f + Vector3.up * 1.7f, 1.5f, id + "_05_day_close");
+                yield return Shoot(cam, ground, f * 2.2f + r * 0.3f + Vector3.up * 2.2f, 3f, id + "_06_day_rune");
+                yield return Shoot(cam, ground, f * 25f + Vector3.up * 5f, 1.7f, id + "_07_day_25m");
+                yield return Shoot(cam, ground, f * 60f + Vector3.up * 12f, 1.7f, id + "_08_day_60m");
+                Weather("Clear", 0.27f);
+                yield return Wait(4f);
+                yield return Shoot(cam, ground, f * 6f + r * 2f + Vector3.up * 1.8f, 1.7f, id + "_09_dawn");
+                Weather("Clear", 0.99f);
+                yield return Wait(6f);
+                yield return Shoot(cam, ground, f * 6.5f + Vector3.up * 1.8f, 1.7f, id + "_10_night");
+                Weather("Rain", 0.5f);
+                yield return Wait(12f);
+                yield return Shoot(cam, ground, f * 6f + r * 2f + Vector3.up * 1.8f, 1.7f, id + "_11_rain");
+                Weather("Snow", 0.5f);
+                yield return Wait(12f);
+                yield return Shoot(cam, ground, f * 6f + r * 2f + Vector3.up * 1.8f, 1.7f, id + "_12_snow");
+                Material ours = body.sharedMaterial;
+                foreach (KeyValuePair<string, Material> trial in StoneModels.Trials(ours))
+                {
+                    body.material = trial.Value;
+                    Weather("Clear", 0.5f);
+                    yield return Wait(4f);
+                    yield return Shoot(cam, ground, f * 5f + r * 2.5f + Vector3.up * 1.8f, 1.7f, id + "_shader_" + trial.Key + "_day");
+                    Weather("Rain", 0.5f);
+                    yield return Wait(8f);
+                    yield return Shoot(cam, ground, f * 5f + r * 2.5f + Vector3.up * 1.8f, 1.7f, id + "_shader_" + trial.Key + "_rain");
+                }
+                body.sharedMaterial = ours;
+                Weather("", 0.5f);
+                GameCamera.instance.enabled = true;
+            }
+        }
+
+        static void Weather(string name, float time)
+        {
+            EnvMan.instance.m_debugEnv = name;
+            Traverse.Create(EnvMan.instance).Field("m_debugTimeOfDay").SetValue(true);
+            Traverse.Create(EnvMan.instance).Field("m_debugTime").SetValue(time);
+        }
+
+        static IEnumerator Shoot(Camera cam, Vector3 ground, Vector3 offset, float lookAt, string name)
+        {
+            Vector3 from = ground + offset;
+            float floor = Effects.OnGround(from).y + 0.5f;
+            if (from.y < floor) from.y = floor;
+            cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(ground + Vector3.up * lookAt - from));
+            yield return Wait(0.6f);
+            yield return Picture(name);
         }
 
         static IEnumerator View(Camera cam, Vector3 ground, Vector3 offset)

@@ -80,6 +80,12 @@ $refs = @(
 # The translations go into the dll too (Texts.LoadOwn), so the texts are there however the mod is installed.
 $resources = Get-ChildItem $langRoot -Directory | ForEach-Object { "/resource:" + (Join-Path $_.FullName "StandingStonesOfValheim.json") + ",SSoV.Translations." + $_.Name + ".json" }
 
+# The stones' own models (models\build-models.ps1 makes the bundle; it's kept in the repository, so this build
+# needs neither Blender nor Unity).
+$models = Join-Path $root "models\bundle\ssov_models"
+if (-not (Test-Path $models)) { throw "models\bundle\ssov_models is missing" }
+$resources = @($resources) + ("/resource:" + $models + ",SSoV.Models.ssov_models")
+
 $defines = @()
 if ($Dev) { $defines += "/define:SSOV_DEV" }
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /nostdlib /noconfig /target:library /optimize+ `

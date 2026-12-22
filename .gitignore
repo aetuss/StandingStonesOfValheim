@@ -3,3 +3,4 @@ bin/
 dist/
 *.zip
 package/*.dll
+models/__pycache__/

@@ -22,6 +22,7 @@ namespace StandingStonesOfValheim
         static GameObject root;
         static float faceDepth; // how far the pillar's faces are from its middle
         static Transform pillarTransform;
+        static bool ownModel;   // the stone being built stands on its own model (its faces are the carving's)
         static System.Random random;
 
         internal static void RegisterLocations()
@@ -31,6 +32,7 @@ namespace StandingStonesOfValheim
                 try { Register(stone); }
                 catch (System.Exception e) { Plugin.Log.LogError("Could not build " + stone.LocationName + ": " + e); }
             }
+            StoneModels.Done();
         }
 
         static void Register(Stone stone)
@@ -38,25 +40,32 @@ namespace StandingStonesOfValheim
             root = ZoneManager.Instance.CreateLocationContainer(stone.LocationName);
             random = new System.Random(stone.Id.GetHashCode());
 
-            GameObject pillar = Copy(Pillars);
-            if (pillar == null)
+            Bounds b;
+            GameObject pillar = StoneModels.Make(stone, root.transform);
+            ownModel = pillar != null;
+            if (ownModel) b = LocalBounds(pillar);
+            else
             {
-                Plugin.Log.LogWarning("No pillar prefab found; " + stone.LocationName + " left out.");
-                return;
-            }
-            Bounds b = LocalBounds(pillar);
-            if (b.size.y > 0.01f) pillar.transform.localScale = Vector3.one * (PillarHeight / b.size.y);
-            b = LocalBounds(pillar);
-            // Its faces look along z (the carvings and props are laid out that way).
-            if (b.size.x < b.size.z)
-            {
-                pillar.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+                pillar = Copy(Pillars);
+                if (pillar == null)
+                {
+                    Plugin.Log.LogWarning("No pillar prefab found; " + stone.LocationName + " left out.");
+                    return;
+                }
                 b = LocalBounds(pillar);
+                if (b.size.y > 0.01f) pillar.transform.localScale = Vector3.one * (PillarHeight / b.size.y);
+                b = LocalBounds(pillar);
+                // Its faces look along z (the carvings and props are laid out that way).
+                if (b.size.x < b.size.z)
+                {
+                    pillar.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+                    b = LocalBounds(pillar);
+                }
+                Move(pillar, b, new Vector3(0f, -0.35f, 0f));
+                b = LocalBounds(pillar);
+                Tint(pillar, stone.Glow);
             }
-            Plugin.Debug(stone.LocationName + " pillar size " + b.size.ToString("F2"));
-            Move(pillar, b, new Vector3(0f, -0.35f, 0f));
-            b = LocalBounds(pillar);
-            Tint(pillar, stone.Glow);
+            Plugin.Debug(stone.LocationName + (ownModel ? " own model" : "") + " pillar size " + b.size.ToString("F2") + ", from " + b.min.ToString("F2"));
             pillar.AddComponent<StandingStone>().m_stoneId = stone.Id;
             Carvings(stone, b, pillar.transform);
             Light(stone, b);
@@ -135,13 +144,14 @@ namespace StandingStonesOfValheim
         static void Carvings(Stone stone, Bounds b, Transform pillar)
         {
             Sprite sprite = Runes.Carving(stone);
-            float size = Mathf.Min(1.1f, b.size.x * 0.4f);
+            float size = ownModel ? StoneModels.RuneSize : Mathf.Min(1.1f, b.size.x * 0.4f);
+            float height = ownModel ? StoneModels.RuneHeight : b.min.y + b.size.y * 0.62f;
             for (int side = 0; side < 2; side++)
             {
                 GameObject go = new GameObject("SSoV_Rune");
                 go.transform.SetParent(root.transform, false);
                 float z = side == 0 ? b.min.z - 0.04f : b.max.z + 0.04f;
-                go.transform.localPosition = new Vector3(b.center.x, b.min.y + b.size.y * 0.62f, z);
+                go.transform.localPosition = new Vector3(ownModel ? 0f : b.center.x, height, z);
                 go.transform.localRotation = Quaternion.Euler(0f, side == 0 ? 0f : 180f, 0f);
                 go.transform.localScale = Vector3.one * size;
                 SpriteRenderer renderer = go.AddComponent<SpriteRenderer>();
@@ -483,6 +493,23 @@ namespace StandingStonesOfValheim
             Move(go, b, new Vector3(x, 0.02f, side * (faceDepth + d))); // on the ground, not in it: thin things vanish in grass and ash
             Plugin.Debug("  " + name + " lying, size " + b.size.ToString("F2"));
         }
+        // A weapon or shield laid on the ground, a shield with its face up (the side away from the hand).
+        static void Laid(string name, float x, float d, int side, float rotY, float maxSize)
+        {
+            GameObject go = Copy(new[] { name });
+            if (go == null) return;
+            Bounds own = OwnBounds(go);
+            int thin = Smallest(own.size);
+            Transform attach = FindChild(go.transform, "attach");
+            Vector3 up = Axis(thin);
+            if (attach != null && (go.transform.InverseTransformPoint(attach.position) - own.center)[thin] > 0f) up = -up;
+            go.transform.localRotation = Quaternion.Euler(0f, rotY, 0f) * Quaternion.FromToRotation(up, Vector3.up);
+            Shrink(go, maxSize);
+            Bounds b = LocalBounds(go);
+            Move(go, b, new Vector3(x, 0.01f, side * (faceDepth + d)));
+            Plugin.Debug("  " + name + " laid down, size " + b.size.ToString("F2"));
+        }
+
         static void Standing(string name, float x, float d, int side, float rotY, float maxSize)
         {
             GameObject go = Copy(new[] { name });
@@ -499,6 +526,8 @@ namespace StandingStonesOfValheim
         // point (where the hand holds it). When the stone loads, LeanOnStone moves it up to the face.
         static void Leaning(string name, float x, int side, float maxSize)
         {
+            // A carved face stays clear: there they are laid down before it, as offerings are.
+            if (ownModel) { Laid(name, x * 1.7f, 0.85f, side, x < 0f ? 25f : -35f, maxSize); return; }
             GameObject go = Copy(new[] { name });
             if (go == null) return;
             Bounds own = OwnBounds(go);
