@@ -1016,6 +1016,9 @@ namespace StandingStonesOfValheim
         {
             Note("SECOND SLOT");
             Player player = Player.m_localPlayer;
+            Weather("Clear", 0.5f); // (rain makes one wet, and the wet are resistant to fire)
+            yield return Wait(3f);
+            player.GetSEMan().RemoveStatusEffect("Wet".GetStableHashCode(), true);
             Safe("second slot", () =>
             {
                 Only("");
