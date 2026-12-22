@@ -144,8 +144,9 @@ namespace StandingStonesOfValheim
         static void Carvings(Stone stone, Bounds b, Transform pillar)
         {
             Sprite sprite = Runes.Carving(stone);
-            float size = ownModel ? StoneModels.RuneSize : Mathf.Min(1.1f, b.size.x * 0.4f);
-            float height = ownModel ? StoneModels.RuneHeight : b.min.y + b.size.y * 0.62f;
+            float size = Mathf.Min(1.1f, b.size.x * 0.4f);
+            float height = b.min.y + b.size.y * 0.62f;
+            if (ownModel) StoneModels.RuneAt(stone, out height, out size);
             for (int side = 0; side < 2; side++)
             {
                 GameObject go = new GameObject("SSoV_Rune");

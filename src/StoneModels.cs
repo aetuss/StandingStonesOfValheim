@@ -9,9 +9,22 @@ namespace StandingStonesOfValheim
     // shader. A god without a model in it yet stands as before, on the game's vegvisir.
     static class StoneModels
     {
-        // Where the god's rune sits on the model's face: how high (metres over the ground) and how big.
-        internal const float RuneHeight = 3.02f;
-        internal const float RuneSize = 0.95f;
+        // Where the god's rune sits on the model's face: how high (metres over the ground) and how big. The stones of
+        // a land share a shape.
+        internal static void RuneAt(Stone stone, out float height, out float size)
+        {
+            switch (stone.Id)
+            {
+                case "Freyr": case "Ullr": case "Idun": case "Eir":   // broad, the rune in a ring
+                    height = 2.30f;
+                    size = 0.80f;
+                    break;
+                default:                                              // Tyr, Bragi, Frigg, Njord: the rounded head
+                    height = 3.02f;
+                    size = 0.95f;
+                    break;
+            }
+        }
 
         static AssetBundle bundle;
         static bool tried;
@@ -43,6 +56,21 @@ namespace StandingStonesOfValheim
                 catch (System.Exception e) { Plugin.Log.LogWarning("The stones' models couldn't be loaded (they keep the game's look): " + e.Message); }
                 return bundle;
             }
+        }
+
+        // The rune altar's mesh and material from the bundle; false if they aren't there.
+        internal static bool Altar(out Mesh mesh, out Material material)
+        {
+            mesh = null;
+            material = null;
+            AssetBundle from = Bundle;
+            GameObject source = from != null && from.Contains("altar") ? from.LoadAsset<GameObject>("altar") : null;
+            if (source == null) return false;
+            foreach (MeshFilter filter in source.GetComponentsInChildren<MeshFilter>(true))
+                if (filter.name == "altar") mesh = filter.sharedMesh;
+            if (mesh == null) return false;
+            if (Runes.CanDraw) material = Paint(from, "altar");
+            return true;
         }
 
         // The packed copy isn't needed once every stone has taken its own out.

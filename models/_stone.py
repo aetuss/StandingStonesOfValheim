@@ -26,18 +26,25 @@ class Stone:
     at the stone's outline; panel: the lowered field's corners; ground: points on the lowered ground (one in each
     piece of it); rune: the box of the rune drawn in the picture, taken out of the paint (the mod draws its own)."""
 
+    rows = ROWS
+    rim = 0.05       # how much the outer edge is worn down
+
     def __init__(self, name, picture, face, side, panel, ground, rune=None, side_picture=None, height=3.8,
-                 lowered=0.05, raised=0.055, thick=(0.70, 0.46), seed=1):
+                 lowered=0.05, raised=0.055, thick=(0.70, 0.46), seed=1, speck=5.0, strips=2, side_w=SIDE_W, corner=2.6):
+        # speck: marks thinner than twice this (pixels) aren't figures. strips, side_w: the side's paint, once for
+        # each side or one for both, and its width in the atlas (a broad face leaves less room).
         self.name, self.height, self.thick = name, height, thick
+        # corner: how far the outline may stray from the drawn one (pixels; more for one that's ragged with moss).
+        self.speck, self.strips, self.side_w, self.corner = speck, strips, side_w, corner
         self.rand = random.Random(seed)
         pic = im.load(picture)
         x0, y0, x1, y1 = face
-        self.W = int(round(ROWS * (x1 - x0) / (y1 - y0)))
-        self.ppm = ROWS / height
+        self.W = int(round(self.rows * (x1 - x0) / (y1 - y0)))
+        self.ppm = self.rows / height
         self.width = self.W / self.ppm
-        k = ROWS / (y1 - y0)
+        k = self.rows / (y1 - y0)
         to = lambda p: ((p[0] - x0) * k, (p[1] - y0) * k)
-        self.paint = im.resize(pic[y0:y1, x0:x1], ROWS, self.W)
+        self.paint = im.resize(pic[y0:y1, x0:x1], self.rows, self.W)
         self._outline(pic, face)
         if rune is not None:
             (a, b), (c, d) = to(rune[:2]), to(rune[2:])
@@ -62,11 +69,11 @@ class Stone:
         w = right - left
         a, b = left + 0.13 * w, right - 0.27 * w
         a, b = im.blur(a[:, None], 6)[:, 0], im.blur(b[:, None], 6)[:, 0]
-        t = (np.arange(ROWS) + 0.5) * n / ROWS - 0.5
+        t = (np.arange(self.rows) + 0.5) * n / self.rows - 0.5
         a, b = np.interp(t, np.arange(n), a), np.interp(t, np.arange(n), b)
-        k = (np.arange(SIDE_W) + 0.5) / SIDE_W
+        k = (np.arange(self.side_w) + 0.5) / self.side_w
         xx = a[:, None] + (b - a)[:, None] * k[None, :]
-        return im.sample(area, np.repeat(t[:, None], SIDE_W, 1), xx).astype(np.float32)
+        return im.sample(area, np.repeat(t[:, None], self.side_w, 1), xx).astype(np.float32)
 
     # ---- the outline: each row's left and right edge ----
 
@@ -95,7 +102,7 @@ class Stone:
             p = np.pad(v, 2, mode="edge")
             return np.median(np.stack([p[i:i + n] for i in range(5)]), axis=0)
         left, right = calm(left) + 2.4, calm(right) - 2.4
-        t = (np.arange(ROWS) + 0.5) * n / ROWS - 0.5
+        t = (np.arange(self.rows) + 0.5) * n / self.rows - 0.5
         k = self.W / solid.shape[1]
         self.left = np.interp(t, np.arange(n), left) * k
         self.right = np.interp(t, np.arange(n), right) * k
@@ -130,22 +137,23 @@ class Stone:
         grain = self.paint - im.blur(self.paint, 6)
         self._fill(hole)
         # (from the plain foot of the stone, turned over and over to cover the head)
-        rows = grain[int(0.90 * ROWS):int(0.97 * ROWS), int(0.2 * self.W):int(0.8 * self.W)]
+        rows = grain[int(0.90 * self.rows):int(0.97 * self.rows), int(0.2 * self.W):int(0.8 * self.W)]
         tile = np.concatenate([rows, rows[::-1]], 0)
         tile = np.concatenate([tile, tile[:, ::-1]], 1)
-        reps = (ROWS // tile.shape[0] + 1, self.W // tile.shape[1] + 1, 1)
-        tile = np.tile(tile, reps)[:ROWS, :self.W]
+        reps = (self.rows // tile.shape[0] + 1, self.W // tile.shape[1] + 1, 1)
+        tile = np.tile(tile, reps)[:self.rows, :self.W]
         self.paint = np.where(hole[:, :, None], self.paint + np.clip(tile, -0.05, 0.05), self.paint)
 
     # ---- the relief: how far each point of the face stands out ----
 
     def _relief(self, panel, ground, lowered, raised):
-        H, W = ROWS, self.W
+        H, W = self.rows, self.W
         g = im.grey(self.paint)
         yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-        inside = np.ones((H, W), bool)
+        inside = np.zeros((H, W), bool)                   # within the panel's corners, whatever its shape
         for (ax, ay), (bx, by) in zip(panel, panel[1:] + panel[:1]):
-            inside &= (bx - ax) * (yy - ay) - (by - ay) * (xx - ax) > 0
+            if ay != by:
+                inside ^= ((ay > yy) != (by > yy)) & (xx < (bx - ax) * (yy - ay) / (by - ay) + ax)
         dark = np.clip(im.blur(g, 10) - g, 0, None)       # drawn lines: darker than around them
         line = dark > 0.035
         seeds = np.zeros((H, W), bool)
@@ -153,7 +161,7 @@ class Stone:
             seeds[int(y) - 4:int(y) + 5, int(x) - 4:int(x) + 5] = True
         low = im.flood(inside & ~line, seeds)
         # small things left standing in the lowered ground (a crack's line, a speck) aren't figures
-        figure = im.grow(im.shrink(inside & ~low, 5.0), 5.0) & inside & ~low
+        figure = im.grow(im.shrink(inside & ~low, self.speck), self.speck) & inside & ~low
         # the panel's own frame: what touches its edge and is only its line
         near_edge = im.distance(inside) < 7
         figure &= ~(near_edge & ~im.grow(im.shrink(figure, 9.0), 9.0))
@@ -175,7 +183,7 @@ class Stone:
         # the outer edge worn round
         e = im.blur(im.distance(self.mask).astype(np.float32), 5) * px
         w = 0.055
-        h -= 0.05 * np.clip(1 - e / w, 0, 1) ** 2
+        h -= self.rim * np.clip(1 - e / w, 0, 1) ** 2
         self.h = h
         # how far each point is from a step in the relief: under 0 on the lowered ground, over 0 on what stands up
         up = self.mask & ~low
@@ -189,7 +197,7 @@ class Stone:
         return 0.5 * (self.thick[0] + (self.thick[1] - self.thick[0]) * t)
 
     def xy(self, col, row):
-        return (col - self.W / 2) / self.ppm, (ROWS - row) / self.ppm
+        return (col - self.W / 2) / self.ppm, (self.rows - row) / self.ppm
 
     def face_uv(self, col, row):
         return (MARGIN + col) / ATLAS, 1 - (MARGIN + row) / ATLAS
@@ -197,8 +205,8 @@ class Stone:
     def contour(self):
         """The outline as points (col, row), from the ground on the left, over the top, to the ground on the right:
         its real corners only."""
-        pts = [(self.left[r], r) for r in range(ROWS - 1, self.top, -1)]
-        pts += [(self.right[r], r) for r in range(self.top, ROWS)]
+        pts = [(self.left[r], r) for r in range(self.rows - 1, self.top, -1)]
+        pts += [(self.right[r], r) for r in range(self.top, self.rows)]
         pts = np.array(pts)
         keep = {0, len(pts) - 1}
         def split(a, b):
@@ -209,7 +217,7 @@ class Stone:
             n = n / max(np.hypot(*n), 1e-6)
             d = np.abs((pts[a + 1:b] - p) @ n)
             i = int(np.argmax(d))
-            if d[i] > 2.6:
+            if d[i] > self.corner:
                 i += a + 1
                 keep.add(i)
                 split(a, i)
@@ -245,7 +253,7 @@ class Stone:
         for level, room in ((-1.0, 4), (3.0, 4), (9.0, 7)):
             for r, c in np.argwhere((np.abs(self.step - level) < 0.75) & inner):
                 put(r, c, room)
-        for r in range(fine, ROWS - 2, fine):
+        for r in range(fine, self.rows - 2, fine):
             for c in range(fine // 2 if (r // fine) % 2 else fine, self.W, fine):
                 if inner[r, c] and (r // fine) % (coarse // fine) == 0 and (c // fine) % (coarse // fine) == 0:
                     put(r, c, 8)
@@ -254,7 +262,7 @@ class Stone:
         cols = np.array([v.x for v in verts])
         rows = np.array([v.y for v in verts])
         hs = im.sample(soft, rows, cols)
-        X, Y = (cols - self.W / 2) / self.ppm, (ROWS - rows) / self.ppm
+        X, Y = (cols - self.W / 2) / self.ppm, (self.rows - rows) / self.ppm
         Z = np.array([self.half(y) for y in Y]) + hs
         mesh = Mesh()
         slope = 0.5 * (self.thick[0] - self.thick[1]) / self.height
@@ -307,9 +315,9 @@ class Stone:
                 q = [rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]]
                 def uv(ii, jj):
                     along = lengths[ii] / lengths[apex] if left else (lengths[-1] - lengths[ii]) / (lengths[-1] - lengths[apex])
-                    u0 = MARGIN + self.W + MARGIN + (0 if left else SIDE_W + MARGIN)
+                    u0 = MARGIN + self.W + MARGIN + (0 if left or self.strips == 1 else self.side_w + MARGIN)
                     across = (rows[ii][jj][2] / self.half(0) + 1) / 2
-                    return ((u0 + 3 + across * (SIDE_W - 6)) / ATLAS, 1 - (MARGIN + 3 + (1 - along) * (ROWS - 6)) / ATLAS)
+                    return ((u0 + 3 + across * (self.side_w - 6)) / ATLAS, 1 - (MARGIN + 3 + (1 - along) * (self.rows - 6)) / ATLAS)
                 uvs = [uv(i, j), uv(i, j + 1), uv(i + 1, j + 1), uv(i + 1, j)]
                 for tri in ((0, 1, 2), (0, 2, 3)) if (i + j) % 2 else ((0, 1, 3), (1, 2, 3)):
                     p = [mathutils.Vector(q[k]) for k in tri]
@@ -344,10 +352,10 @@ class Stone:
             q = [top[i], low[i], low[j], top[j]]
             if i % 2 == 0:   # under a face: its lowest strip, turned over
                 a, b = (cl, cr) if i == 0 else (cr, cl)
-                uvs = [self.face_uv(a, ROWS - 2), self.face_uv(a, ROWS - 2 - rise), self.face_uv(b, ROWS - 2 - rise), self.face_uv(b, ROWS - 2)]
+                uvs = [self.face_uv(a, self.rows - 2), self.face_uv(a, self.rows - 2 - rise), self.face_uv(b, self.rows - 2 - rise), self.face_uv(b, self.rows - 2)]
             else:
-                f = lambda k, r: ((su + 3 + k * (SIDE_W - 6)) / ATLAS, 1 - (MARGIN + r) / ATLAS)
-                uvs = [f(0, ROWS - 4), f(0, ROWS - 4 - rise), f(1, ROWS - 4 - rise), f(1, ROWS - 4)]
+                f = lambda k, r: ((su + 3 + k * (self.side_w - 6)) / ATLAS, 1 - (MARGIN + r) / ATLAS)
+                uvs = [f(0, self.rows - 4), f(0, self.rows - 4 - rise), f(1, self.rows - 4 - rise), f(1, self.rows - 4)]
             p = [mathutils.Vector(v) for v in q]
             nrm = (p[1] - p[0]).cross(p[2] - p[0]).normalized()
             b0 = len(mesh.v)
@@ -389,22 +397,22 @@ class Stone:
         W = self.W
         face = self.paint
         # the face past its own frame, so the smaller copies the game draws far away don't bleed
-        base[MARGIN:MARGIN + ROWS, MARGIN:MARGIN + W] = face
-        base[MARGIN:MARGIN + ROWS, :MARGIN] = face[:, :1]
-        base[MARGIN:MARGIN + ROWS, MARGIN + W:MARGIN + W + MARGIN // 2] = face[:, -1:]
-        for i, s in enumerate((self.side, self.side[:, ::-1])):
-            u = MARGIN + W + MARGIN + i * (SIDE_W + MARGIN)
-            base[MARGIN:MARGIN + ROWS, u:u + SIDE_W] = s
-        base[:MARGIN], base[MARGIN + ROWS:] = base[MARGIN], base[MARGIN + ROWS - 1]
+        base[MARGIN:MARGIN + self.rows, MARGIN:MARGIN + W] = face
+        base[MARGIN:MARGIN + self.rows, :MARGIN] = face[:, :1]
+        base[MARGIN:MARGIN + self.rows, MARGIN + W:MARGIN + W + MARGIN // 2] = face[:, -1:]
+        for i, s in enumerate((self.side, self.side[:, ::-1])[:self.strips]):
+            u = MARGIN + W + MARGIN + i * (self.side_w + MARGIN)
+            base[MARGIN:MARGIN + self.rows, u:u + self.side_w] = s
+        base[:MARGIN], base[MARGIN + self.rows:] = base[MARGIN], base[MARGIN + self.rows - 1]
         base = np.clip(base + 0.35 * (base - im.blur(base, 1)), 0, 1)   # (enlarged: its brush strokes crisp again)
         im.save(os.path.join(folder, self.name + "_tex.png"), base)
         # the relief's slopes, for the game's light
         full = np.zeros((ATLAS, ATLAS), np.float32)
-        full[MARGIN:MARGIN + ROWS, MARGIN:MARGIN + W] = self.h
+        full[MARGIN:MARGIN + self.rows, MARGIN:MARGIN + W] = self.h
         side_h = 0.05 * (im.blur(im.grey(self.side), 1) - im.blur(im.grey(self.side), 20))
-        for i, s in enumerate((side_h, side_h[:, ::-1])):
-            u = MARGIN + W + MARGIN + i * (SIDE_W + MARGIN)
-            full[MARGIN:MARGIN + ROWS, u:u + SIDE_W] = s
+        for i, s in enumerate((side_h, side_h[:, ::-1])[:self.strips]):
+            u = MARGIN + W + MARGIN + i * (self.side_w + MARGIN)
+            full[MARGIN:MARGIN + self.rows, u:u + self.side_w] = s
         gx = np.zeros_like(full); gy = np.zeros_like(full)
         gx[:, 1:-1] = (full[:, 2:] - full[:, :-2]) * 0.5 * self.ppm
         gy[1:-1] = (full[2:] - full[:-2]) * 0.5 * self.ppm
@@ -516,7 +524,7 @@ def preview(stone, folder, only=None, size=(620, 820), samples=16):
     scene.cycles.max_bounces = 3
     scene.view_settings.view_transform = "Standard"
     scene.render.resolution_x, scene.render.resolution_y = size
-    views = {
+    views = getattr(stone, "views", None) or {
         "front": ((0, -6.2, 1.8), (0, 0, 1.85), 40, (50, 0, 35)),
         "side": ((5.6, -3.0, 1.9), (0, 0, 1.85), 40, (50, 0, 35)),
         "close": ((0.5, -1.9, 1.7), (0.0, 0, 1.5), 55, (50, 0, 35)),

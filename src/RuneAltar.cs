@@ -45,12 +45,18 @@ namespace StandingStonesOfValheim
             if (view == null) view = go.AddComponent<ZNetView>();
             view.m_persistent = true;
 
+            bool own = OwnModel(go);
             Bounds b = Bounds(go, go.transform);
-            if (b.size.y > 0.01f) go.transform.localScale = Vector3.one * (Height / b.size.y);
-            // The model's bottom middle on the piece's own point (the vegvisir's model may sit off its origin).
-            foreach (Transform child in go.transform)
-                child.localPosition -= new Vector3(b.center.x, b.min.y, b.center.z);
-            b = Bounds(go, go.transform);
+            if (!own)
+            {
+                if (b.size.y > 0.01f) go.transform.localScale = Vector3.one * (Height / b.size.y);
+                // The model's bottom middle on the piece's own point (the vegvisir's model may sit off its origin).
+                foreach (Transform child in go.transform)
+                    child.localPosition -= new Vector3(b.center.x, b.min.y, b.center.z);
+                b = Bounds(go, go.transform);
+            }
+            // (its foot goes on under the ground; the box doesn't)
+            else b.SetMinMax(new Vector3(b.min.x, 0f, b.min.z), b.max);
             // The game's own layers stay as they are; a box on the piece layer lets the hammer and the
             // building system find it.
             GameObject box = new GameObject("SSoV_Hitbox");
@@ -58,8 +64,8 @@ namespace StandingStonesOfValheim
             box.transform.SetParent(go.transform, false);
             box.transform.localPosition = b.center;
             box.AddComponent<BoxCollider>().size = b.size;
-            StoneBuilder.Tint(go, new Color(0.65f, 0.8f, 1f));
-            Plugin.Debug("Rune altar from " + from + ": size " + (b.size * (Height / Mathf.Max(b.size.y, 0.01f))).ToString("F2") +
+            if (!own) StoneBuilder.Tint(go, new Color(0.65f, 0.8f, 1f));
+            Plugin.Debug("Rune altar from " + (own ? "its own model" : from) + ": size " + Vector3.Scale(b.size, go.transform.localScale).ToString("F2") +
                 ", renderers " + go.GetComponentsInChildren<Renderer>(true).Length);
 
             Piece piece = go.AddComponent<Piece>();
@@ -83,6 +89,40 @@ namespace StandingStonesOfValheim
             config.Requirements = new[] { new RequirementConfig("Stone", 20, 0, true), new RequirementConfig("Wood", 10, 0, true) };
             PieceManager.Instance.AddPiece(new CustomPiece(go, false, config));
             Plugin.Debug("Registered the rune altar");
+        }
+
+        // The altar's own model in place of the vegvisir it's cloned from: the clone's meshes, lights, glow and
+        // colliders go, ours goes in on the same layer. It stands on the same point, so altars already built stay
+        // where they are. A pale blue rune (Ansuz, Odin's, as on its icon) glows at the bottom of its bowl.
+        static bool OwnModel(GameObject go)
+        {
+            Mesh mesh;
+            Material material;
+            if (!StoneModels.Altar(out mesh, out material)) return false;
+            int layer = go.layer;
+            foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true)) { layer = r.gameObject.layer; break; }
+            for (int i = go.transform.childCount - 1; i >= 0; i--) Object.DestroyImmediate(go.transform.GetChild(i).gameObject);
+            foreach (LODGroup group in go.GetComponents<LODGroup>()) Object.DestroyImmediate(group);
+            foreach (Renderer r in go.GetComponents<Renderer>()) Object.DestroyImmediate(r);
+            foreach (MeshFilter f in go.GetComponents<MeshFilter>()) Object.DestroyImmediate(f);
+            foreach (Light l in go.GetComponents<Light>()) Object.DestroyImmediate(l);
+            foreach (Collider c in go.GetComponents<Collider>()) Object.DestroyImmediate(c);
+            go.transform.localScale = Vector3.one;
+            GameObject model = new GameObject("SSoV_AltarModel");
+            model.layer = layer;
+            model.transform.SetParent(go.transform, false);
+            model.AddComponent<MeshFilter>().sharedMesh = mesh;
+            MeshRenderer renderer = model.AddComponent<MeshRenderer>();
+            if (material != null) renderer.sharedMaterial = material;
+            GameObject rune = new GameObject("SSoV_AltarRune");
+            rune.layer = layer;
+            rune.transform.SetParent(model.transform, false);
+            rune.transform.localPosition = new Vector3(0f, 1.015f, 0f);
+            rune.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            rune.transform.localScale = Vector3.one * 0.30f;
+            SpriteRenderer sprite = rune.AddComponent<SpriteRenderer>();
+            sprite.sprite = Runes.Carving(Rune.Ansuz, new Color(0.65f, 0.8f, 1f), "Altar");
+            return true;
         }
 
         // Bounds of the visible meshes in space's coordinates (switched-off parts left out).

@@ -506,6 +506,7 @@ namespace StandingStonesOfValheim
         {
             foreach (string id in ids)
             {
+                if (id == "altar") { yield return AltarLook(); continue; }
                 Stone stone = Stone.Find(id);
                 List<ZoneSystem.LocationInstance> places = stone != null ? Commands.Instances(stone) : null;
                 if (places == null || places.Count == 0) { Check(id, false, "no such stone here"); continue; }
@@ -567,6 +568,57 @@ namespace StandingStonesOfValheim
                 Weather("", 0.5f);
                 GameCamera.instance.enabled = true;
             }
+        }
+
+        // The altar as a player builds it: put down through the game's own placing, then looked at and used.
+        static IEnumerator AltarLook()
+        {
+            Player player = Player.m_localPlayer;
+            Weather("Clear", 0.5f);
+            yield return Wait(12f);
+            Vector3 ground = Effects.OnGround(player.transform.position + player.transform.forward * 4f);
+            GameObject altar = Object.Instantiate(ZNetScene.instance.GetPrefab(RuneAltar.PrefabName), ground, Quaternion.LookRotation(player.transform.position - ground));
+            yield return Wait(1.5f);
+            Transform root = altar.transform;
+            MeshRenderer body = altar.GetComponentInChildren<MeshRenderer>();
+            Check("the altar has its own model", body != null && body.name == "SSoV_AltarModel");
+            Note("  shader " + (body != null && body.sharedMaterial != null ? body.sharedMaterial.shader.name : "none") + ", bounds " + (body != null ? body.bounds.size.ToString("F2") : "?") + ", layer " + LayerMask.LayerToName(body.gameObject.layer));
+            Check("it stands on its point", Mathf.Abs(altar.transform.position.y - ground.y) < 0.02f);
+            RaycastHit hit;
+            Check("it can be looked at", Physics.Raycast(ground + Vector3.up * 0.6f - (ground - player.transform.position).normalized * 3f, (ground - player.transform.position).normalized, out hit, 4f, LayerMask.GetMask("piece")) && hit.collider.transform.IsChildOf(root));
+            Check("the game sees it as built", altar.GetComponent<Piece>() != null && altar.GetComponent<WearNTear>() != null);
+            Camera cam = Utils.GetMainCamera();
+            GameCamera.instance.enabled = false;
+            Hud.instance.gameObject.SetActive(false);
+            Vector3 f = root.forward, r = root.right;
+            player.transform.position = Effects.OnGround(ground - f * 1.4f - r * 1.2f) + Vector3.up * 0.1f;
+            for (int side = 0; side < 2; side++)
+            {
+                string s = side == 0 ? "front" : "back";
+                yield return Shoot(cam, ground, f * 2.8f + Vector3.up * 1.7f, 0.6f, "altar_01_day_" + s);
+                yield return Shoot(cam, ground, f * 2.2f + r * 1.7f + Vector3.up * 1.8f, 0.6f, "altar_02_day_turned_" + s);
+                f = -f;
+            }
+            yield return Shoot(cam, ground, f * 1.4f + Vector3.up * 1.1f, 0.6f, "altar_03_close");
+            yield return Shoot(cam, ground, f * 1.0f + Vector3.up * 2.1f, 1.0f, "altar_04_bowl");
+            Weather("Clear", 0.99f);
+            yield return Wait(6f);
+            yield return Shoot(cam, ground, f * 2.2f + r * 1.2f + Vector3.up * 1.8f, 0.6f, "altar_05_night");
+            Weather("Rain", 0.5f);
+            yield return Wait(12f);
+            yield return Shoot(cam, ground, f * 2.2f + r * 1.7f + Vector3.up * 1.8f, 0.6f, "altar_06_rain");
+            foreach (Stone stone in Stone.All) StoneData.AddFound(player, stone.Id);
+            Hud.instance.gameObject.SetActive(true);
+            player.transform.position = Effects.OnGround(ground + f * 1.6f) + Vector3.up * 0.1f;
+            yield return Wait(0.5f);
+            Safe("altar used", () => altar.GetComponentInChildren<RuneAltarPiece>().Interact(player, false, false));
+            yield return Wait(0.8f);
+            Check("its window opens", AltarPanel.IsOpen);
+            AltarPanel.Close();
+            // its icon and its ghost in the hammer
+            GameCamera.instance.enabled = true;
+            Weather("", 0.5f);
+            ZNetScene.instance.Destroy(altar);
         }
 
         static void Weather(string name, float time)

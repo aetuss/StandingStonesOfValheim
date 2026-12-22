@@ -170,12 +170,13 @@ namespace StandingStonesOfValheim
         }
 
         // The rune alone, glowing on a clear background, to put on the pillar.
-        internal static Sprite Carving(Stone stone)
+        internal static Sprite Carving(Stone stone) { return Carving(stone.Rune, stone.Glow, stone.Id); }
+
+        internal static Sprite Carving(Rune rune, Color glow, string id)
         {
             int size = Size(128);
             Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            Vector2[][] strokes = Strokes(stone.Rune);
-            Color glow = stone.Glow;
+            Vector2[][] strokes = Strokes(rune);
             Color[] pixels = new Color[size * size];
             for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
@@ -190,7 +191,7 @@ namespace StandingStonesOfValheim
             tex.SetPixels(pixels);
             tex.Apply();
             Sprite sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
-            sprite.name = "SSoV_Rune_" + stone.Id;
+            sprite.name = "SSoV_Rune_" + id;
             return sprite;
         }
     }
