@@ -17,11 +17,13 @@ namespace StandingStonesOfValheim
         static readonly string[] Pillars = { "Vegvisir_Eikthyr", "Vegvisir_GDKing", "RuneStone_Meadows" };
         const float PillarHeight = 3.8f;
         const float RingRadius = 3.4f;
-        const int RingStones = 9;
+        const int RingStones = 8;
 
         static GameObject root;
         static float faceDepth; // how far the pillar's faces are from its middle
-        static Transform pillarTransform;
+        static float halfWidth; // ... and its sides
+        static bool deep;       // it stands in snow or ash
+        static readonly List<Bounds> taken = new List<Bounds>(); // where the stone's things are
         static bool ownModel;   // the stone being built stands on its own model (its faces are the carving's)
         static System.Random random;
 
@@ -69,11 +71,13 @@ namespace StandingStonesOfValheim
             pillar.AddComponent<StandingStone>().m_stoneId = stone.Id;
             Carvings(stone, b, pillar.transform);
             Light(stone, b);
-            Ring();
             faceDepth = Mathf.Max(b.max.z, -b.min.z);
-            pillarTransform = pillar.transform;
+            halfWidth = Mathf.Max(b.max.x, -b.min.x);
+            taken.Clear();
+            deep = stone.Biome == Heightmap.Biome.Mountain || stone.Biome == Heightmap.Biome.AshLands;
             Props(stone);
-            Level();
+            Ring(stone);
+            Level(stone);
 
             LocationConfig config = new LocationConfig();
             config.Biome = stone.Biome;
@@ -84,7 +88,7 @@ namespace StandingStonesOfValheim
             config.ClearArea = true;
             config.RandomRotation = true;
             config.MinTerrainDelta = 0f;
-            config.MaxTerrainDelta = 2.5f;
+            config.MaxTerrainDelta = stone.Biome == Heightmap.Biome.Mountain ? 2.5f : 1.8f; // (on a steeper place it stood in a pit)
             // Altitude is above the sea. The shore stone stands just above the waves; the swamp is low.
             config.MinAltitude = stone.Coast ? 0.6f : stone.Biome == Heightmap.Biome.Swamp ? 0.1f : 1f;
             config.MaxAltitude = stone.Coast ? 4f : 1000f;
@@ -162,154 +166,231 @@ namespace StandingStonesOfValheim
             }
         }
 
-        // A faint light in the stone's colour that comes on at dusk.
+        // A faint light in the stone's colour before each face, so the carving is read at night too; by day it's only
+        // enough to lift a face that lies in the shade out of the game's deep blue.
         static void Light(Stone stone, Bounds b)
         {
-            GameObject go = new GameObject("SSoV_NightLight");
-            go.transform.SetParent(root.transform, false);
-            go.transform.localPosition = new Vector3(0f, b.min.y + b.size.y * 0.55f, 0f);
-            Light light = go.AddComponent<Light>();
-            light.type = LightType.Point;
-            light.color = stone.Glow;
-            light.range = 9f;
-            light.intensity = 0f;
-            light.shadows = LightShadows.None;
-            go.AddComponent<StoneGlow>();
+            for (int side = -1; side <= 1; side += 2)
+            {
+                GameObject go = new GameObject("SSoV_NightLight");
+                go.transform.SetParent(root.transform, false);
+                go.transform.localPosition = new Vector3(0f, 2.1f, (side < 0 ? b.min.z : b.max.z) + side * 1.5f);
+                Light light = go.AddComponent<Light>();
+                light.type = LightType.Point;
+                light.color = stone.Glow;
+                light.range = 5f;
+                light.intensity = 0f;
+                light.shadows = LightShadows.None;
+                go.AddComponent<StoneGlow>().m_glow = stone.Glow;
+            }
         }
 
         // A ring of small stones around the pillar, each a little different.
-        static void Ring()
+        // They stand clear of the ways to its two faces.
+        static void Ring(Stone stone)
         {
+            bool bare = deep || stone.Biome == Heightmap.Biome.DeepNorth; // no moss grows there
             for (int i = 0; i < RingStones; i++)
             {
-                float deg = i * 360f / RingStones + Range(-8f, 8f);
+                float deg = (i + 0.5f) * 360f / RingStones + Range(-6f, 6f);
                 float rad = deg * Mathf.Deg2Rad;
                 Vector3 at = new Vector3(Mathf.Sin(rad), 0f, Mathf.Cos(rad)) * (RingRadius + Range(-0.2f, 0.25f));
                 GameObject rock = Copy(new[] { "Rock_3", "rock4_coast" });
                 if (rock == null) return;
                 rock.transform.localRotation = Quaternion.Euler(0f, Range(0f, 360f), 0f);
                 Bounds b = LocalBounds(rock);
-                float height = Range(0.55f, 0.9f);
-                float width = Range(0.6f, 0.9f);
+                float height = Range(0.85f, 1.35f);
+                float width = Range(0.75f, 1.15f);
                 rock.transform.localScale = new Vector3(width / Mathf.Max(b.size.x, 0.01f), height / Mathf.Max(b.size.y, 0.01f), width / Mathf.Max(b.size.z, 0.01f));
                 b = LocalBounds(rock);
-                Move(rock, b, at + Vector3.down * (0.3f * b.size.y));
+                Move(rock, b, at + Vector3.down * (0.22f * b.size.y));
+                b = LocalBounds(rock);
+                bool room = true;
+                foreach (Bounds thing in taken) if (thing.Intersects(b)) room = false;
+                if (!room) { Object.DestroyImmediate(rock); continue; }
+                if (bare) Mossless(rock);
             }
         }
 
-        // What belongs to each god, inside the ring, in front of (side -1) or behind (side 1) the pillar's
-        // faces: x along the face, d metres out from it. Weapons and shields lean on the front face.
+        static readonly Dictionary<Material, Material> mossless = new Dictionary<Material, Material>();
+
+        static void Mossless(GameObject rock)
+        {
+            if (!Runes.CanDraw) return;
+            foreach (Renderer r in rock.GetComponentsInChildren<Renderer>(true))
+            {
+                Material own = r.sharedMaterial, plain;
+                if (own == null || !own.HasProperty("_MossAlpha")) continue;
+                if (!mossless.TryGetValue(own, out plain))
+                {
+                    plain = new Material(own);
+                    plain.name = own.name + "_SSoV";
+                    plain.SetFloat("_MossAlpha", 0f);
+                    mossless[own] = plain;
+                }
+                r.sharedMaterial = plain;
+            }
+        }
+
+        // What belongs to each god, inside the ring, before (side -1) or behind (side 1) the pillar: x along the face, d
+        // metres out from it. Low things may lie before the carving; tall ones stand at its sides. Sizes over 0 are
+        // metres, under 0 times the game's own size.
         static void Props(Stone stone)
         {
+            const int front = -1, back = 1;
             switch (stone.Id)
             {
-                case "Tyr":
-                    Leaning("ShieldWood", -0.45f, -1, 1.1f);
-                    Leaning("SwordBronze", 0.35f, -1, 1.2f);
-                    Lying("SpearFlint", 0.2f, 1.1f, 1, 100f, 1.8f);
+                case "Tyr": // the god of oaths and war, and the wolf's bond
+                    Prop("ShieldBanded", -0.6f, 0.95f, front, 25f, -1.15f, Rest.Face);
+                    Prop("SwordIron", -0.6f, 0.95f, front, 68f, -1.1f, Rest.Lying, 0.13f);
+                    Prop("Chain", 0.6f, 0.85f, front, 70f, 1f, Rest.Lying);
+                    Prop("Chain", 1.05f, 1.15f, front, 15f, 1f, Rest.Lying);
+                    Prop("SpearFlint", 0.1f, 1f, back, 97f, -0.9f, Rest.Lying);
                     break;
-                case "Bragi":
-                    Standing("fire_pit", 0f, 1.5f, -1, 0f, 1.3f);
-                    Standing("Tankard", 1.2f, 1.2f, -1, 40f, 0.3f);
-                    Standing("Tankard", -1.2f, 1.3f, -1, 160f, 0.3f);
+                case "Bragi": // the poet: horn, cup and cask
+                    Prop("TankardOdin", 0.6f, 0.85f, front, 50f, -1.5f, Rest.Lying);
+                    Prop("Tankard", -0.5f, 0.85f, front, 40f, -1.6f, Rest.Bottom);
+                    Prop("Tankard", -0.95f, 1.1f, front, 200f, -1.6f, Rest.Bottom);
+                    Prop("barrell_static|barrell", -1.75f, 0.8f, front, 20f, -1f, Rest.Bottom);
+                    Prop("barrell_static|barrell", 1.45f, 0.8f, back, 75f, -1f, Rest.Bottom);
                     break;
-                case "Frigg":
-                    Standing("piece_spinningwheel", -1f, 1.3f, -1, 20f, 1.5f);
-                    Standing("Pickable_Flax_Wild", 1f, 0.9f, -1, 0f, 1f);
-                    Standing("Pickable_Flax_Wild", 1.4f, 1.5f, -1, 80f, 1f);
+                case "Frigg": // she spins the clouds
+                    Prop("piece_spinningwheel", -1.95f, 0.9f, front, 25f, 1.9f, Rest.Bottom);
+                    Prop("LinenThread", 0.45f, 0.8f, front, 65f, -0.9f, Rest.Lying);
+                    Prop("LinenThread", 0.75f, 1.1f, front, 110f, -0.9f, Rest.Lying);
+                    Prop("Pickable_Flax_Wild", 1.5f, 0.75f, front, 0f, -1f, Rest.Pivot);
+                    Prop("Pickable_Flax_Wild", 1.95f, 1.35f, front, 80f, -1f, Rest.Pivot);
+                    Prop("Pickable_Flax_Wild", -1.4f, 0.9f, back, 140f, -1f, Rest.Pivot);
                     break;
-                case "Freyr":
-                    Leaning("AxeBronze", 0.4f, -1, 1f);
-                    Leaning("PickaxeAntler", -0.4f, -1, 1.1f);
-                    Lying("FishingRod", 0.2f, 1.1f, 1, 80f, 1.8f);
-                    Standing("Pickable_Barley_Wild", -1.2f, 1.3f, 1, 0f, 1f);
+                case "Njord": // the sea's gifts
+                    Prop("Fish1", -0.95f, 0.95f, front, 12f, -0.85f, Rest.Lying);
+                    Prop("Fish1", -0.5f, 0.9f, front, 0f, -0.8f, Rest.Lying);
+                    Prop("Fish1", -0.05f, 0.95f, front, -10f, -0.85f, Rest.Lying);
+                    Prop("SpearChitin", 0.95f, 1f, front, 62f, -0.75f, Rest.Lying);
+                    Prop("TrophySerpent", 0f, 1.3f, back, 180f, 1.6f, Rest.Bottom);
                     break;
-                case "Ullr":
-                    Leaning("Bow", 0.3f, -1, 1.4f);
-                    Lying("ArrowWood", -0.9f, 1f, -1, 140f, 0.8f);
-                    Lying("ArrowWood", -1.2f, 1.3f, -1, 120f, 0.8f);
-                    Lying("TrophyDeer", 0.3f, 1.1f, 1, 200f, 0.8f);
+                case "Freyr": // fields, and his boar
+                    Prop("Pickable_Barley_Wild", -1.75f, 0.8f, front, 0f, -1f, Rest.Pivot);
+                    Prop("Pickable_Barley_Wild", 1.8f, 0.8f, front, 110f, -1f, Rest.Pivot);
+                    Prop("Cultivator", 0.5f, 0.9f, front, 72f, -0.9f, Rest.Lying);
+                    Prop("Turnip", -0.55f, 0.85f, front, 60f, -0.7f, Rest.Lying);
+                    Prop("Carrot", -0.95f, 1.15f, front, 110f, -0.9f, Rest.Lying);
+                    Prop("Carrot", -0.8f, 0.8f, back, 30f, -0.9f, Rest.Lying);
+                    Prop("Carrot", -0.35f, 1f, back, 70f, -0.9f, Rest.Lying);
+                    Prop("Turnip", 0.4f, 0.9f, back, 20f, -0.7f, Rest.Lying);
+                    Prop("Turnip", 0.95f, 0.9f, back, 120f, -0.7f, Rest.Lying);
+                    break;
+                case "Ullr": // the hunter
+                    Prop("BowFineWood", 0.6f, 0.85f, front, 95f, -0.95f, Rest.Lying);
+                    Prop("ArrowWood", -0.75f, 0.75f, front, 78f, -0.6f, Rest.Lying);
+                    Prop("ArrowWood", -0.75f, 0.9f, front, 88f, -0.6f, Rest.Lying);
+                    Prop("ArrowWood", -0.75f, 1.05f, front, 98f, -0.6f, Rest.Lying);
+                    Prop("rug_deer", 0f, 1.3f, back, 45f, 2f, Rest.Bottom, 0.03f);
+                    Prop("TrophyDeer", 0f, 1.25f, back, 180f, -1f, Rest.Bottom, 0.04f);
                     break;
                 case "Hel":
-                    Standing("crypt_skeleton_laying", 0f, 1.3f, -1, 90f, 1.7f);
-                    Standing("bone_stack", -1.2f, 1f, -1, 0f, 0.9f);
-                    Lying("TrophyDraugr", 0.8f, 1f, 1, 160f, 0.7f);
+                    Prop("crypt_skeleton_laying", 0.15f, 1f, front, 90f, -0.95f, Rest.Bottom);
+                    Prop("bone_stack", -1.65f, 0.7f, front, 15f, -0.95f, Rest.Bottom);
+                    Prop("Pickable_ForestCryptRemains01", 0.6f, 0.9f, back, 200f, -1f, Rest.Bottom);
+                    Prop("BoneFragments", -0.6f, 0.9f, back, 60f, -1f, Rest.Bottom);
                     break;
-                case "Eir":
-                    Standing("Pickable_Thistle", 1f, 0.9f, -1, 0f, 0.8f);
-                    Standing("Pickable_Thistle", -1.1f, 1.1f, -1, 90f, 0.8f);
-                    Standing("Pickable_Dandelion", 0.9f, 1f, 1, 0f, 0.6f);
-                    Standing("Pickable_Dandelion", -0.8f, 1.2f, 1, 45f, 0.6f);
+                case "Eir": // the healer's herbs
+                    Prop("Pickable_Thistle", -1.65f, 0.7f, front, 90f, -0.9f, Rest.Pivot);
+                    Prop("Pickable_Thistle", -1.95f, 1.15f, front, 200f, -0.75f, Rest.Pivot);
+                    Prop("Pickable_Thistle", 1.7f, 0.75f, front, 0f, -0.95f, Rest.Pivot);
+                    Prop("Pickable_Thistle", 1.95f, 1.2f, front, 130f, -0.7f, Rest.Pivot);
+                    for (int i = 0; i < 5; i++) Prop("Pickable_Dandelion", -1.1f + 0.55f * i, 0.85f + 0.3f * (i % 2), back, 73f * i, -1.15f, Rest.Pivot);
                     break;
-                case "Skadi":
-                    Leaning("SpearWolfFang", 0.4f, -1, 1.8f);
-                    Lying("WolfPelt", -0.8f, 1f, -1, 120f, 0.9f);
-                    Lying("BowHuntsman", 0.2f, 1.1f, 1, 70f, 1.5f); // (a wolf's head stood in the air there, its cut neck showing)
+                case "Skadi": // the huntress of the snows
+                    Prop("rug_wolf", 0f, 1.3f, front, 90f, 2.3f, Rest.Bottom, 0.03f);
+                    Prop("SpearWolfFang", 0.1f, 1.25f, front, 78f, -0.8f, Rest.Lying, 0.1f);
+                    Prop("BowHuntsman", 0.4f, 0.9f, back, 85f, -0.75f, Rest.Lying);
+                    Prop("ArrowFrost", -0.8f, 0.8f, back, 78f, -0.6f, Rest.Lying);
+                    Prop("ArrowFrost", -0.8f, 1f, back, 92f, -0.6f, Rest.Lying);
                     break;
-                case "Heimdall":
-                    Leaning("ShieldSilver", -0.45f, -1, 1.1f);
-                    Leaning("SwordSilver", 0.35f, -1, 1.3f);
-                    Standing("piece_groundtorch_wood", -1.4f, 1f, -1, 0f, 1.4f);
+                case "Heimdall": // the watchman: his fires burn
+                    Prop("piece_groundtorch", -1.7f, 0.7f, front, 0f, -1.25f, Rest.Bottom, -0.3f);
+                    Prop("piece_groundtorch", 1.7f, 0.7f, front, 0f, -1.25f, Rest.Bottom, -0.3f);
+                    Prop("ShieldSilver", -0.5f, 0.9f, front, 20f, -1.3f, Rest.Face);
+                    Prop("SwordSilver", 0.5f, 0.9f, front, 75f, -0.95f, Rest.Lying);
                     break;
                 case "Thor":
-                    Standing("StatueThor", -1.1f, 1.4f, -1, 180f, 1.4f);
-                    Leaning("SledgeIron", 0.5f, -1, 1.5f);
+                    Prop("SledgeIron", 0.4f, 0.95f, front, 80f, -1.15f, Rest.Lying);
+                    Prop("Thunderstone", -0.75f, 0.8f, front, 20f, -1.1f, Rest.Bottom);
+                    Prop("Thunderstone", -1.15f, 1.15f, front, 100f, -0.9f, Rest.Bottom);
+                    Prop("Thunderstone", 0.7f, 0.9f, back, 40f, -1.1f, Rest.Bottom);
+                    Prop("Thunderstone", -0.5f, 1f, back, 160f, -0.9f, Rest.Bottom);
                     break;
-                case "Baldr":
-                    Leaning("ShieldBlackmetal", 0f, -1, 1.1f);
-                    Standing("Pickable_Dandelion", 1.1f, 1f, -1, 0f, 0.6f);
-                    Standing("Pickable_Dandelion", -1.1f, 1.1f, -1, 60f, 0.6f);
+                case "Baldr": // where he goes, flowers grow
+                    for (int i = 0; i < 7; i++)
+                    {
+                        float a = (-75f + 25f * i) * Mathf.Deg2Rad;
+                        Prop("Pickable_Dandelion", Mathf.Sin(a) * 1.65f, 0.55f + Mathf.Cos(a) * 0.75f, front, 67f * i, -1.2f, Rest.Pivot);
+                    }
+                    for (int i = 0; i < 3; i++) Prop("Pickable_Dandelion", -0.8f + 0.8f * i, 0.9f + 0.25f * (i % 2), back, 95f * i, -1.2f, Rest.Pivot);
                     break;
-                case "Odin":
-                    Leaning("StaffFireball", 0.4f, -1, 1.8f);
-                    Leaning("StaffGreenRoots", -0.4f, -1, 1.8f);
-                    Standing("Eitr", 0.2f, 1f, 1, 0f, 0.4f);
+                case "Odin": // his spear, his ravens' feathers, and the well he paid an eye for
+                    Prop("SpearSplitner", 0.3f, 0.85f, front, 84f, -0.7f, Rest.Lying);
+                    Prop("TankardOdin", -0.8f, 1.2f, front, 60f, -1.4f, Rest.Lying);
+                    Prop("Feathers", 0.7f, 1.35f, front, 30f, -0.6f, Rest.Bottom);
+                    Prop("Eitr", -0.45f, 0.8f, back, 0f, -1.5f, Rest.Bottom);
+                    Prop("Eitr", -0.1f, 1.05f, back, 0f, -1.1f, Rest.Bottom);
+                    Prop("Feathers", 0.7f, 0.95f, back, 140f, -0.6f, Rest.Bottom);
                     break;
-                case "Freyja":
-                    Lying("CapeFeather", 0f, 1.1f, -1, 20f, 1.4f);
-                    Standing("Feathers", -1.1f, 1f, -1, 0f, 0.4f);
-                    Standing("AmberPearl", 0.9f, 1f, 1, 0f, 0.3f);
+                case "Freyja": // gold and amber, her tears, and her falcon's feathers
+                    Prop("Amber", -0.5f, 0.8f, front, 20f, -1.3f, Rest.Bottom);
+                    Prop("Amber", -0.95f, 0.95f, front, 100f, -1.3f, Rest.Bottom);
+                    Prop("AmberPearl", -0.7f, 1.1f, front, 0f, -1.4f, Rest.Bottom);
+                    Prop("AmberPearl", -0.3f, 1.05f, front, 90f, -1.2f, Rest.Bottom);
+                    Prop("Ruby", -0.05f, 0.85f, front, 50f, -1.2f, Rest.Bottom);
+                    Prop("Coins", 0.25f, 1.1f, front, 0f, -1.4f, Rest.Bottom);
+                    Prop("Feathers", 0.85f, 0.95f, front, 60f, -0.65f, Rest.Bottom);
+                    Prop("Amber", 0.4f, 0.85f, back, 60f, -1.3f, Rest.Bottom);
+                    Prop("AmberPearl", 0f, 1f, back, 0f, -1.4f, Rest.Bottom);
+                    Prop("Feathers", -0.7f, 0.95f, back, 200f, -0.65f, Rest.Bottom);
                     break;
-                case "Loki":
-                    Leaning("ShieldFlametal", -0.45f, -1, 1.1f);
-                    Leaning("KnifeSkollAndHati", 0.35f, -1, 1f);
-                    Lying("KnifeBlackMetal", 0.3f, 1.1f, 1, 130f, 1.1f);
+                case "Loki": // his knives and his bonds
+                    Prop("KnifeSkollAndHati", 0.6f, 0.85f, front, 30f, -1.2f, Rest.Lying);
+                    Prop("Chain", -0.35f, 0.85f, front, 75f, 1.1f, Rest.Lying);
+                    Prop("Chain", -0.95f, 1.15f, front, 25f, 1.1f, Rest.Lying);
+                    Prop("KnifeBlackMetal", -0.4f, 0.9f, back, 60f, -1.3f, Rest.Lying);
+                    Prop("Chain", 0.5f, 1f, back, 100f, 1.1f, Rest.Lying);
                     break;
-                case "Vidarr":
-                    Leaning("AxeJotunBane", 0.4f, -1, 1.4f);
-                    Leaning("AxeBerzerkr", -0.4f, -1, 1.4f);
-                    Lying("TrophyFenring", 0.2f, 1.1f, 1, 200f, 0.8f);
+                case "Vidarr": // the silent avenger, and the scraps of leather his shoe is made of
+                    Prop("AxeJotunBane", 0.55f, 0.85f, front, 60f, -1.3f, Rest.Lying);
+                    Prop("AxeBerzerkr", -0.6f, 0.9f, front, 20f, -1.1f, Rest.Lying);
+                    Prop("LeatherScraps", 1.25f, 1.1f, front, 0f, -0.8f, Rest.Bottom);
+                    Prop("TrophyFenring", 0.3f, 1f, back, 95f, -0.8f, Rest.Lying);
+                    Prop("LeatherScraps", -0.9f, 0.9f, back, 70f, -0.8f, Rest.Bottom);
                     break;
-                // The four gods of 1.2.0: the game's things at their own size (or a little bigger), so they
-                // don't look like toys next to the pillar. Sizes below 0 are times the game's own size.
                 case "Idun": // the keeper of the apples of youth: her garden of berry bushes
-                    // Two in front and two behind, out at the sides: the rune and the pillar stay clear.
-                    Prop(new[] { "BlueberryBush" }, -1.45f, 1.5f, -1, 0f, -1f, Rest.Pivot);
-                    Prop(new[] { "RaspberryBush" }, 1.45f, 1.5f, -1, 70f, -1f, Rest.Pivot);
-                    Prop(new[] { "CloudberryBush", "BlueberryBush" }, -1.3f, 1.4f, 1, 30f, -1.2f, Rest.Pivot);
-                    Prop(new[] { "RaspberryBush" }, 1.4f, 1.5f, 1, 160f, -0.9f, Rest.Pivot);
+                    Prop("BlueberryBush", -2f, 1.1f, front, 0f, -0.62f, Rest.Pivot);
+                    Prop("RaspberryBush", 2f, 1.1f, front, 70f, -0.62f, Rest.Pivot);
+                    Prop("CloudberryBush", -1.35f, 0.9f, back, 30f, -1.2f, Rest.Pivot);
+                    Prop("CloudberryBush", -0.75f, 1.2f, back, 150f, -1f, Rest.Pivot);
+                    Prop("RaspberryBush", 1.9f, 1.1f, back, 160f, -0.55f, Rest.Pivot);
                     break;
                 case "Mimir": // the well of wisdom (a simmering cauldron), and the wise head
-                    Prop(new[] { "piece_cauldron" }, -1.1f, 1.4f, -1, 20f, -1f, Rest.Pivot);
-                    Prop(new[] { "giant_skull", "TrophySkeleton" }, 1.2f, 1.3f, -1, 200f, 1.4f, Rest.Bottom);
+                    Prop("piece_cauldron", -1.8f, 0.85f, front, 20f, -1f, Rest.Pivot);
+                    Prop("TrophySkeleton", 0.55f, 0.95f, back, 165f, -1.5f, Rest.Bottom);
+                    Prop("TankardOdin", -0.4f, 0.9f, back, 60f, -1.4f, Rest.Lying);
                     break;
-                case "Hermod": // the messenger's road: a loaded cart resting on its shafts
-                    Cart(0f, 1.6f, -1, 90f);
+                case "Hermod": // the messenger's road: a loaded cart resting on its shafts, beside the stone
+                    Cart(2.45f, 0f, 0f);
                     break;
                 case "Sigyn": // the bowl she holds over Loki (at work), and the chains that bind him
-                    Prop(new[] { "piece_MeadCauldron", "piece_cauldron" }, -0.9f, 1.4f, -1, 30f, -1f, Rest.Pivot);
-                    Prop(new[] { "Chain" }, 0.9f, 1.1f, -1, 40f, 0.9f, Rest.Lying);
-                    Prop(new[] { "Chain" }, 1.35f, 1.6f, -1, 150f, 0.7f, Rest.Lying);
-                    break;
-                case "Njord":
-                    Lying("FishingRod", 0.9f, 1f, -1, 30f, 1.8f);
-                    Lying("Fish1", -1f, 1f, -1, 120f, 0.6f);
-                    Lying("TrophySerpent", 0.2f, 1.2f, 1, 200f, 1.2f);
+                    Prop("piece_MeadCauldron|piece_cauldron", -1.85f, 0.75f, front, 25f, -1f, Rest.Pivot);
+                    Prop("Chain", 0.35f, 0.85f, front, 70f, 1.1f, Rest.Lying);
+                    Prop("Chain", 0.95f, 1.15f, front, 120f, 1.1f, Rest.Lying);
+                    Prop("Chain", -0.2f, 0.95f, back, 95f, 1.1f, Rest.Lying);
                     break;
             }
         }
+
         // Paths and fields don't run through a stone ring: the ground inside is levelled and bare.
-        static void Level()
+        // (Snow and ash have no grass to clear, and bare earth lay on them like a mat. In the Deep North the snow is as deep
+        // as the ring's stones are high: cleared, and wide enough that the snow's edge doesn't stand before the face.)
+        static void Level(Stone stone)
         {
             GameObject go = new GameObject("SSoV_Level");
             go.transform.SetParent(root.transform, false);
@@ -320,60 +401,83 @@ namespace StandingStonesOfValheim
             modifier.m_smooth = true;
             modifier.m_smoothRadius = RingRadius + 4f;
             modifier.m_smoothPower = 3f;
-            modifier.m_paintCleared = true;
-            modifier.m_paintRadius = RingRadius + 0.6f;
+            modifier.m_paintCleared = !deep;
+            modifier.m_paintRadius = RingRadius + (stone.Biome == Heightmap.Biome.DeepNorth ? 2.2f : 0.6f);
             modifier.m_paintType = TerrainModifier.PaintType.Dirt;
         }
 
         // How a prop rests on the ground. Pivot: as the game plants it, its origin on the ground (bushes and
-        // building pieces: their foot goes a little into the soil). Bottom: its lowest point on the ground.
-        // Lying: its thinnest side down, its lowest point on the ground.
-        enum Rest { Pivot, Bottom, Lying }
+        // building pieces: their foot goes a little into the soil). Bottom: as it is, its lowest point on the ground.
+        // Lying: its thinnest side down. Face: a shield laid down, its face up.
+        enum Rest { Pivot, Bottom, Lying, Face }
 
-        // A thing at the given size: size > 0 is its largest extent in metres, size < 0 is times the game's own
-        // size. When the stone loads it settles onto the ground (SettleOnGround). Its distance steps (LODs)
-        // are taken off: made smaller than the game made it, it would vanish a few steps away.
-        static void Prop(string[] names, float x, float d, int side, float rotY, float size, Rest rest)
+        // The first of names (| between them) the game has, at the given size: over 0 its largest extent in metres,
+        // under 0 times the game's own size; lift metres over the ground (on another thing; under 0 into the soil).
+        // It never reaches into the pillar: it's moved out from the face as far as it needs. When the stone loads it
+        // settles onto the ground (SettleOnGround). Its distance steps (LODs) are taken off: made smaller than the
+        // game made it, it would vanish a few steps away.
+        static void Prop(string names, float x, float d, int side, float rotY, float size, Rest rest, float lift = 0f)
         {
-            GameObject go = Copy(names, false);
+            GameObject go = Copy(names.Split('|'), false);
             if (go == null) return;
-            Working(go);
+            bool burns = Working(go);
+            Transform attach = FindChild(go.transform, "attach");
             Strip(go);
             NoLod(go);
+            // A thing's own small light (a weapon's gleam) coloured the stone behind it.
+            if (!burns) foreach (Light light in go.GetComponentsInChildren<Light>(true)) light.enabled = false;
             Quaternion turn = Quaternion.Euler(0f, rotY, 0f);
-            if (rest == Rest.Lying) turn = turn * Quaternion.FromToRotation(Axis(Smallest(OwnBounds(go).size)), Vector3.up);
+            if (rest == Rest.Lying || rest == Rest.Face)
+            {
+                Bounds own = OwnBounds(go);
+                int thin = Smallest(own.size);
+                Vector3 up = Axis(thin);
+                if (rest == Rest.Face && attach != null && (go.transform.InverseTransformPoint(attach.position) - own.center)[thin] > 0f) up = -up; // the hand's side down
+                turn = turn * Quaternion.FromToRotation(up, Vector3.up);
+            }
             go.transform.localRotation = turn;
             Bounds b = LocalBounds(go);
             float extent = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
             if (extent > 0.01f) go.transform.localScale = go.transform.localScale * (size > 0f ? size / extent : -size);
-            Place(go, x, side * (faceDepth + d), rest, size < 0f ? extent : 0f);
-        }
-
-        // Puts a prop down at (x, z) the way it rests, and has it settle onto the ground when the stone loads.
-        static void Place(GameObject go, float x, float z, Rest rest, float ownSize)
-        {
-            Bounds b = LocalBounds(go);
-            float sink = 0f;
+            b = LocalBounds(go);
+            float z = side * (faceDepth + d);
+            if (Mathf.Abs(x) - b.extents.x < halfWidth + 0.05f) z = side * Mathf.Max(Mathf.Abs(z), faceDepth + 0.1f + b.extents.z);
+            // (snow and ash are drawn a little over the ground one stands on: a flat rug or a blade was lost in them)
+            float sink = -lift - (deep && lift >= 0f && rest != Rest.Pivot ? 0.12f : 0f);
             if (rest == Rest.Pivot)
             {
                 Vector3 p = go.transform.localPosition;
-                sink = 0.02f * b.size.y;
+                sink += 0.02f * b.size.y;
                 go.transform.localPosition = new Vector3(p.x + x - b.center.x, -sink, p.z + z - b.center.z);
             }
-            else Move(go, b, new Vector3(x, 0f, z));
+            else
+            {
+                sink += 0.008f; // (thin things right on the ground show a line of light under them)
+                Move(go, b, new Vector3(x, -sink, z));
+            }
+            taken.Add(LocalBounds(go));
             SettleOnGround settle = go.AddComponent<SettleOnGround>();
             settle.m_sink = sink;
             settle.m_byPivot = rest == Rest.Pivot;
-            Plugin.Debug("  " + go.name + " " + rest + ", size " + b.size.ToString("F2") + (ownSize > 0f ? " (the game's own: " + ownSize.ToString("F2") + ")" : ""));
+            Plugin.Debug("  " + go.name + " " + rest + ", size " + b.size.ToString("F2") + " at " + x.ToString("F2") + ", " + z.ToString("F2"));
         }
 
-        // A crafting station looks at work: its fire (the cauldron's simmering pot) and its in-use parts.
-        static void Working(GameObject go)
+        // A crafting station looks at work: its fire (the cauldron's simmering pot) and its in-use parts; a torch burns.
+        static bool Working(GameObject go)
         {
+            Fireplace fire = go.GetComponent<Fireplace>();
+            if (fire != null)
+            {
+                foreach (GameObject part in new[] { fire.m_enabledObject, fire.m_enabledObjectHigh }) if (part != null) part.SetActive(true);
+                if (fire.m_enabledObjectLow != null && fire.m_enabledObjectLow != fire.m_enabledObjectHigh) fire.m_enabledObjectLow.SetActive(false);
+                foreach (AudioSource sound in go.GetComponentsInChildren<AudioSource>(true)) sound.enabled = false; // (its script keeps it soft and near, and that goes)
+                return true;
+            }
             CraftingStation station = go.GetComponent<CraftingStation>();
-            if (station == null) return;
+            if (station == null) return false;
             if (station.m_haveFireObject != null) station.m_haveFireObject.SetActive(true);
             if (station.m_inUseObject != null) station.m_inUseObject.SetActive(true);
+            return true;
         }
 
         // Only the nearest LOD's renderers are kept, drawn at every distance.
@@ -395,7 +499,7 @@ namespace StandingStonesOfValheim
         // Hermod's cart at the game's own size, with its load, parked the way a cart left alone rests: tipped
         // forward on its wheels until its shafts lie on the ground. The tip angle is worked out from its parts:
         // the wheels are the lowest part, the shafts the part reaching furthest out on the side of the hitch.
-        static void Cart(float x, float d, int side, float rotY)
+        static void Cart(float x, float z, float rotY)
         {
             GameObject go = Copy(new[] { "Cart" }, false);
             if (go == null) return;
@@ -417,7 +521,8 @@ namespace StandingStonesOfValheim
             Bounds b = LocalBounds(go);
             float wheelY = root.transform.InverseTransformPoint(go.transform.TransformPoint(contact)).y;
             Vector3 p = go.transform.localPosition;
-            go.transform.localPosition = new Vector3(p.x + x - b.center.x, p.y - wheelY, p.z + side * (faceDepth + d) - b.center.z);
+            go.transform.localPosition = new Vector3(p.x + x - b.center.x, p.y - wheelY, p.z + z - b.center.z);
+            taken.Add(LocalBounds(go));
             SettleOnGround settle = go.AddComponent<SettleOnGround>();
             settle.m_byPivot = true;
             settle.m_sink = -go.transform.localPosition.y; // its origin stays this high over the ground
@@ -482,84 +587,6 @@ namespace StandingStonesOfValheim
             return (best + ShaftTips) * s;
         }
 
-        // An item lying flat on the ground, its thinnest side down, at most maxSize across.
-        static void Lying(string name, float x, float d, int side, float rotY, float maxSize)
-        {
-            GameObject go = Copy(new[] { name });
-            if (go == null) return;
-            Bounds own = OwnBounds(go);
-            go.transform.localRotation = Quaternion.Euler(0f, rotY, 0f) * Quaternion.FromToRotation(Axis(Smallest(own.size)), Vector3.up);
-            Shrink(go, maxSize);
-            Bounds b = LocalBounds(go);
-            Move(go, b, new Vector3(x, 0.02f, side * (faceDepth + d))); // on the ground, not in it: thin things vanish in grass and ash
-            Drop(go);
-            Plugin.Debug("  " + name + " lying, size " + b.size.ToString("F2"));
-        }
-        // A weapon or shield laid on the ground, a shield with its face up (the side away from the hand).
-        static void Laid(string name, float x, float d, int side, float rotY, float maxSize)
-        {
-            GameObject go = Copy(new[] { name });
-            if (go == null) return;
-            Bounds own = OwnBounds(go);
-            int thin = Smallest(own.size);
-            Transform attach = FindChild(go.transform, "attach");
-            Vector3 up = Axis(thin);
-            if (attach != null && (go.transform.InverseTransformPoint(attach.position) - own.center)[thin] > 0f) up = -up;
-            go.transform.localRotation = Quaternion.Euler(0f, rotY, 0f) * Quaternion.FromToRotation(up, Vector3.up);
-            Shrink(go, maxSize);
-            Bounds b = LocalBounds(go);
-            Move(go, b, new Vector3(x, 0.01f, side * (faceDepth + d)));
-            Drop(go);
-            Plugin.Debug("  " + name + " laid down, size " + b.size.ToString("F2"));
-        }
-
-        static void Standing(string name, float x, float d, int side, float rotY, float maxSize)
-        {
-            GameObject go = Copy(new[] { name });
-            if (go == null) return;
-            go.transform.localRotation = Quaternion.Euler(0f, rotY, 0f);
-            Shrink(go, maxSize);
-            Bounds b = LocalBounds(go);
-            Move(go, b, new Vector3(x, -0.02f * b.size.y, side * (faceDepth + d)));
-        }
-
-        // A weapon or shield leant against the pillar's face (side -1 front, 1 back), the way one stands a
-        // sword and shield against a wall: upright, tipped a little towards the stone, a weapon's grip up and
-        // a shield's face out. Which end is the grip and which side the face comes from the item's "attach"
-        // point (where the hand holds it). When the stone loads, LeanOnStone moves it up to the face.
-        static void Leaning(string name, float x, int side, float maxSize)
-        {
-            // A carved face stays clear: there they are laid down before it, as offerings are.
-            if (ownModel) { Laid(name, x * 1.7f, 0.85f, side, x < 0f ? 25f : -35f, maxSize); return; }
-            GameObject go = Copy(new[] { name });
-            if (go == null) return;
-            Bounds own = OwnBounds(go);
-            Transform attach = FindChild(go.transform, "attach");
-            Vector3 grip = attach != null ? go.transform.InverseTransformPoint(attach.position) - own.center : Vector3.zero;
-            Vector3 size = own.size;
-            int thin = Smallest(size), longest = Largest(size);
-            bool shield = size[thin] < 0.35f * size[3 - thin - longest] && size[longest] < 2f * size[3 - thin - longest];
-            Vector3 up = Axis(longest);
-            Vector3 facing = Axis(thin);
-            if (shield)
-            {
-                // The face is the side away from the arm; it looks out from the stone.
-                if (grip[thin] > 0f) facing = -facing; // facing now points out of the face
-                facing = side < 0 ? -facing : facing;  // what ends up looking along +z
-            }
-            else if (grip[longest] < 0f) up = -up;     // the grip end goes up
-            Quaternion stand = Quaternion.Inverse(Quaternion.LookRotation(facing, up));
-            float tilt = shield ? 12f : 9f;
-            go.transform.localRotation = Quaternion.Euler(-side * tilt, 0f, 0f) * stand;
-            Shrink(go, maxSize);
-            Bounds b = LocalBounds(go);
-            Move(go, b, new Vector3(x, -0.02f, side * (faceDepth + b.size.z * 0.5f)));
-            LeanOnStone lean = go.AddComponent<LeanOnStone>();
-            lean.m_pillar = pillarTransform;
-            lean.m_side = side;
-            Plugin.Debug("  " + name + " leaning (" + (shield ? "shield" : "weapon") + ", grip " + (attach != null ? grip.ToString("F2") : "none") + "), size " + b.size.ToString("F2"));
-        }
-
         // Bounds of an item's meshes in its own (unturned) frame.
         static Bounds OwnBounds(GameObject go)
         {
@@ -581,7 +608,6 @@ namespace StandingStonesOfValheim
         }
 
         static int Smallest(Vector3 v) { return v.x <= v.y && v.x <= v.z ? 0 : v.y <= v.z ? 1 : 2; }
-        static int Largest(Vector3 v) { return v.x >= v.y && v.x >= v.z ? 0 : v.y >= v.z ? 1 : 2; }
         static Vector3 Axis(int i) { return i == 0 ? Vector3.right : i == 1 ? Vector3.up : Vector3.forward; }
 
         static Transform FindChild(Transform t, string name)
@@ -589,12 +615,6 @@ namespace StandingStonesOfValheim
             foreach (Transform child in t.GetComponentsInChildren<Transform>(true))
                 if (child.name == name) return child;
             return null;
-        }
-        static void Shrink(GameObject go, float maxSize)
-        {
-            Bounds b = LocalBounds(go);
-            float extent = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
-            if (extent > maxSize && extent > 0.01f) go.transform.localScale = go.transform.localScale * (maxSize / extent);
         }
 
         // A copy of the first of the candidates that exists, with every script and rigidbody taken off:
@@ -634,7 +654,7 @@ namespace StandingStonesOfValheim
             // system on the item itself: silence it for good.
             foreach (ParticleSystem shine in go.GetComponentsInChildren<ParticleSystem>(true))
             {
-                if (shine.gameObject != go) { shine.gameObject.SetActive(false); continue; }
+                if (shine.gameObject != go && shine.GetComponentInChildren<MeshFilter>(true) == null) { shine.gameObject.SetActive(false); continue; }
                 ParticleSystem.MainModule main = shine.main;
                 main.playOnAwake = false;
                 ParticleSystem.EmissionModule emission = shine.emission;
@@ -644,26 +664,6 @@ namespace StandingStonesOfValheim
             }
         }
 
-        // A turned thing's box reaches lower than the thing itself, so put down by its box it hangs in the air (the wolf's
-        // head behind Skadi's stone): lowered by the difference, where its mesh can be read.
-        static void Drop(GameObject go)
-        {
-            float box = float.MaxValue, real = float.MaxValue;
-            foreach (MeshFilter filter in go.GetComponentsInChildren<MeshFilter>(true))
-            {
-                Mesh mesh = filter.sharedMesh;
-                if (mesh == null || !ActiveBelow(filter.transform, go.transform)) continue;
-                if (!mesh.isReadable) { Plugin.Debug("  " + go.name + "'s mesh can't be read; it stays on its box"); return; }
-                Bounds mb = mesh.bounds;
-                for (int i = 0; i < 8; i++)
-                    box = Mathf.Min(box, root.transform.InverseTransformPoint(filter.transform.TransformPoint(mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1)))).y);
-                foreach (Vector3 v in mesh.vertices) real = Mathf.Min(real, root.transform.InverseTransformPoint(filter.transform.TransformPoint(v)).y);
-            }
-            if (real == float.MaxValue || real <= box) return;
-            go.transform.localPosition += Vector3.up * (box - real);
-            Plugin.Debug("  " + go.name + " lowered " + (real - box).ToString("F2") + " m onto the ground");
-        }
-
         // Puts the bottom centre of b at pos.
         static void Move(GameObject go, Bounds b, Vector3 pos)
         {
@@ -671,8 +671,9 @@ namespace StandingStonesOfValheim
             go.transform.localPosition = new Vector3(p.x + pos.x - b.center.x, p.y + pos.y - b.min.y, p.z + pos.z - b.center.z);
         }
 
-        // Bounds in the location's space of the meshes that would be visible (Renderer.bounds is empty
-        // while the location container is inactive).
+        // Bounds in the location's space of the meshes that would be visible (Renderer.bounds is empty while the location
+        // container is inactive), by the meshes' own points where they can be read: a turned thing's box reaches
+        // further than the thing, and put down by its box it hung in the air.
         static Bounds LocalBounds(GameObject go)
         {
             bool any = false;
@@ -680,11 +681,12 @@ namespace StandingStonesOfValheim
             foreach (MeshFilter filter in go.GetComponentsInChildren<MeshFilter>(true))
             {
                 if (filter.sharedMesh == null || !ActiveBelow(filter.transform, go.transform)) continue;
-                Bounds mb = filter.sharedMesh.bounds;
-                for (int i = 0; i < 8; i++)
+                Renderer drawn = filter.GetComponent<Renderer>();
+                if (drawn != null && !drawn.enabled) continue;
+                Matrix4x4 to = root.transform.worldToLocalMatrix * filter.transform.localToWorldMatrix;
+                foreach (Vector3 v in Still.Points(filter.sharedMesh))
                 {
-                    Vector3 corner = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
-                    Vector3 p = root.transform.InverseTransformPoint(filter.transform.TransformPoint(corner));
+                    Vector3 p = to.MultiplyPoint3x4(v);
                     if (!any) { result = new Bounds(p, Vector3.zero); any = true; }
                     else result.Encapsulate(p);
                 }
@@ -771,45 +773,8 @@ namespace StandingStonesOfValheim
                 found = true;
             }
             if (!found) return;
-            transform.position = best.point + best.normal * 0.03f;
+            transform.position = best.point + best.normal * 0.018f;
             transform.rotation = Quaternion.LookRotation(-best.normal, Vector3.up);
-        }
-    }
-
-    // A weapon or shield leant on the pillar: when the stone loads it moves straight towards the face until
-    // its nearest point (its top, as it leans) just touches the stone. The face isn't flat, so this can only
-    // be worked out against the real collider.
-    class LeanOnStone : MonoBehaviour
-    {
-        public Transform m_pillar;
-        public int m_side;
-
-        void Start()
-        {
-            Transform root = transform.parent;
-            if (root == null || m_pillar == null) return;
-            Vector3 wallward = root.TransformDirection(new Vector3(0f, 0f, -m_side)).normalized;
-            Collider[] stone = m_pillar.GetComponentsInChildren<Collider>();
-            const float back = 2.5f;
-            // How far it can move: the smallest gap between any corner of its meshes and the stone ahead.
-            float move = float.MaxValue;
-            foreach (MeshFilter filter in GetComponentsInChildren<MeshFilter>())
-            {
-                if (filter.sharedMesh == null) continue;
-                Bounds mb = filter.sharedMesh.bounds;
-                for (int i = 0; i < 8; i++)
-                {
-                    Vector3 p = filter.transform.TransformPoint(mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1)));
-                    Ray ray = new Ray(p - wallward * back, wallward);
-                    foreach (Collider collider in stone)
-                    {
-                        RaycastHit hit;
-                        if (collider.enabled && collider.Raycast(ray, out hit, back + 3f)) move = Mathf.Min(move, hit.distance - back);
-                    }
-                }
-            }
-            if (move == float.MaxValue) return;
-            transform.position += wallward * (move - 0.02f);
         }
     }
 
@@ -832,26 +797,32 @@ namespace StandingStonesOfValheim
                     transform.position += Vector3.up * (ground.point.y - m_sink - transform.position.y);
                 yield break;
             }
-            Bounds b = new Bounds();
-            bool any = false;
-            foreach (Renderer renderer in GetComponentsInChildren<Renderer>())
+            // Its lowest real point, and the ground right under that.
+            Vector3 low = new Vector3(0f, float.MaxValue, 0f);
+            foreach (MeshFilter filter in GetComponentsInChildren<MeshFilter>())
             {
-                if (!renderer.enabled || renderer is ParticleSystemRenderer) continue;
-                if (!any) { b = renderer.bounds; any = true; }
-                else b.Encapsulate(renderer.bounds);
+                Renderer drawn = filter.GetComponent<Renderer>();
+                if (filter.sharedMesh == null || drawn == null || !drawn.enabled) continue;
+                Matrix4x4 to = filter.transform.localToWorldMatrix;
+                foreach (Vector3 v in Still.Points(filter.sharedMesh))
+                {
+                    Vector3 p = to.MultiplyPoint3x4(v);
+                    if (p.y < low.y) low = p;
+                }
             }
-            if (!any) yield break;
-            Vector3 from = new Vector3(b.center.x, b.max.y + 5f, b.center.z);
-            if (Physics.Raycast(from, Vector3.down, out ground, b.size.y + 15f, mask))
-                transform.position += Vector3.up * (ground.point.y - m_sink - b.min.y);
+            if (low.y == float.MaxValue) yield break;
+            if (Physics.Raycast(low + Vector3.up * 5f, Vector3.down, out ground, 15f, mask))
+                transform.position += Vector3.up * (ground.point.y - m_sink - low.y);
         }
     }
 
-    // The stone's light: off by day, fading in at dusk.
+    // The stone's light: a faint plain one by day, the stone's own colour from dusk.
     class StoneGlow : MonoBehaviour
     {
+        public Color m_glow = Color.white;
         Light lamp;
-        const float NightIntensity = 0.9f;
+        const float NightIntensity = 1.6f, DayIntensity = 1.15f;
+        static readonly Color Day = new Color(1f, 0.93f, 0.82f);
 
         void Awake()
         {
@@ -865,6 +836,7 @@ namespace StandingStonesOfValheim
         {
             if (lamp == null) return;
             lamp.intensity = 4f;
+            lamp.color = m_glow;
             lamp.enabled = true;
             flareUntil = Time.time + 1.5f;
         }
@@ -872,9 +844,11 @@ namespace StandingStonesOfValheim
         void Update()
         {
             if (lamp == null) return;
-            float target = EnvMan.IsNight() ? NightIntensity : 0f;
+            bool night = EnvMan.IsNight();
+            float target = night ? NightIntensity : DayIntensity;
             float speed = Time.time < flareUntil ? 2.5f : 0.3f;
             lamp.intensity = Mathf.MoveTowards(lamp.intensity, target, Time.deltaTime * speed);
+            if (Time.time >= flareUntil) lamp.color = Color.Lerp(lamp.color, night ? Color.Lerp(m_glow, Color.white, 0.55f) : Day, Time.deltaTime * 0.8f);
             lamp.enabled = lamp.intensity > 0.01f;
         }
     }

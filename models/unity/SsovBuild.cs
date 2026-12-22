@@ -42,7 +42,10 @@ public static class SsovBuild
             t.alphaSource = TextureImporterAlphaSource.None;
             t.isReadable = false;
             t.maxTextureSize = 1024;
-            t.textureCompression = TextureImporterCompression.CompressedHQ;
+            // (crunched: twenty-one pairs of pictures at full size made the mod 36 MB)
+            t.textureCompression = TextureImporterCompression.Compressed;
+            t.crunchedCompression = true;
+            t.compressionQuality = bump ? 90 : 80;
             t.assetBundleName = Bundle;
             t.SaveAndReimport();
         }

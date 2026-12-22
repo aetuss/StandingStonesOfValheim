@@ -10,6 +10,7 @@ import _stone
 # (from the enlargement of the carving)
 p = lambda x, y: (200 + x / 2.143, 480 + y / 2.143)
 _stone.Stone.frame = 14
+_stone.Stone.tone = 0.40   # (burnt: a paler one turned to gold in the sun)
 stone = _stone.Stone(
     "sigyn", os.path.join(here, "art", "sigyn.png"), face=(102, 91, 728, 1176),
     side_picture=os.path.join(here, "art", "odin.png"), side=(777, 67, 924, 815),

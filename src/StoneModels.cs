@@ -139,7 +139,7 @@ namespace StandingStonesOfValheim
         {
             if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", paint);
             if (m.HasProperty("_BumpMap")) m.SetTexture("_BumpMap", bump);
-            if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 1f);
+            if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 1.4f); // (the carving's lines are the game's light, hardly any paint)
             if (m.HasProperty("_MainTex")) { m.SetTextureScale("_MainTex", Vector2.one); m.SetTextureOffset("_MainTex", Vector2.zero); }
             if (m.HasProperty("_Color")) m.SetColor("_Color", Tone);
             if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.12f);
@@ -155,6 +155,18 @@ namespace StandingStonesOfValheim
         // A little darker and warmer than drawn: the game's shade is a strong blue, and a pale grey stone turned
         // all blue in it.
         static readonly Color Tone = new Color(0.96f, 0.91f, 0.82f);
+
+        // Mimir's water in the altar's bowl: the same material, smooth, dark and wet, with no picture on it.
+        internal static Material Water()
+        {
+            Material m = new Material(Base());
+            m.name = "SSoV_water";
+            Dress(m, Texture2D.whiteTexture, null);
+            m.DisableKeyword("_NORMALMAP");
+            if (m.HasProperty("_Color")) m.SetColor("_Color", new Color(0.13f, 0.33f, 0.40f));
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.92f);
+            return m;
+        }
 
         static Material rock;
 

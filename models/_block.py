@@ -1,6 +1,6 @@
 # Makes a stone block (the rune altar) from a concept picture that shows it from the front, the side and above: the
 # front's outline gives its width at every height, the side's its depth, so its cornice and foot stand out on all
-# four sides; the front's carving becomes a relief (Stone._relief), on the back too; the bowl on top is a real hollow.
+# four sides; the front's carving becomes a relief (Stone._relief), on the back too; the bowls on top are real hollows.
 # Its space: x across, y up from the ground, z out of the front; metres.
 import math
 import os
@@ -19,6 +19,7 @@ FOOT = 0.25    # how far it goes on under the ground
 class Face(Stone):
     """One view of the block: its paint, its outline, its relief."""
     rim = 0.0
+    edge = 0
 
     def __init__(self, pic, box, rows, ppm, panel=None, ground=(), lowered=0.03, raised=0.035, speck=1.6):
         x0, y0, x1, y1 = box
@@ -33,19 +34,47 @@ class Face(Stone):
 
 
 class Block:
-    def __init__(self, name, picture, front, side, top, panel, ground, bowl, height=1.1, ppm=400):
-        """front, side, top: the three views' boxes in the picture; bowl: its middle and its rim's outer and inner
-        radius (x, y, outer, inner), in the picture."""
+    def __init__(self, name, picture, front, side, top, panel, ground, bowl, bowls, height=1.1, ppm=400):
+        """front, side, top: the three views' boxes in the picture; bowl: the drawn one, its middle and its rim's outer
+        and inner radius (x, y, outer, inner), in the picture; bowls: where it's wanted, (x, y, outer) each (one for
+        each stone that can be chosen at the altar)."""
         self.name, self.height, self.ppm = name, height, ppm
-        pic = im.load(picture)
+        pic = self._bowls(im.load(picture), bowl, bowls)
         rows = int(round(height * ppm))
         self.front = Face(pic, front, rows, ppm, panel, ground)
         self.side = Face(pic, side, rows, ppm)
         k = (front[3] - front[1]) / rows                      # picture pixels per atlas pixel, the same in all views
         self.top = Face(pic, top, int(round((top[3] - top[1]) / k)), ppm)
-        bx, by, ro, ri = bowl
-        self.bowl = ((bx - top[0]) / k, (by - top[1]) / k, ro / k, ri / k)
+        self.bowls = [((x - top[0]) / k, (y - top[1]) / k, r / k, r * bowl[3] / bowl[2] / k) for x, y, r in bowls]
         self._shape()
+        L, R = self.at(self.L, self.levels[0]), self.at(self.R, self.levels[0])
+        print("BOWLS at x", [round(L + (b[0] - 3) / (self.top.W - 6) * (R - L), 3) for b in self.bowls], "inner radius", round(self.bowls[0][3] / ppm, 3))
+
+    @staticmethod
+    def _bowls(pic, bowl, bowls):
+        """The top view with its one drawn bowl taken out and set down again where the bowls are wanted."""
+        bx, by, ro, ri = bowl
+        pic = pic.copy()
+        yy, xx = np.mgrid[0:pic.shape[0], 0:pic.shape[1]].astype(np.float32)
+        gone = np.hypot(xx - bx, yy - by) < ro + 9
+        x0, x1, y0, y1 = int(bx - ro - 60), int(bx + ro + 60), int(by - ro - 1), int(by + ro + 2)
+        was = pic.copy()
+        area, hole = pic[y0:y1, x0:x1].copy(), gone[y0:y1, x0:x1]
+        known = (~hole).astype(np.float32)
+        out, have = np.zeros_like(area), np.zeros_like(known)
+        for r in (3, 8, 20, 50, 90):
+            w = im.blur(known, r)
+            c = im.blur(area * known[:, :, None], r) / np.maximum(w, 1e-6)[:, :, None]
+            take = (have == 0) & (w > 0.03)
+            out[take], have[take] = c[take], 1
+        pic[y0:y1, x0:x1] = np.where(hole[:, :, None], out, area)
+        for x, y, r in bowls:
+            q = np.hypot(xx - x, yy - y)
+            k = ro / r
+            put = im.sample(was, by + (yy - y) * k, bx + (xx - x) * k)
+            edge = np.clip((r + 2.5 - q) / 1.5, 0, 1)[:, :, None]
+            pic = pic * (1 - edge) + put * edge
+        return pic.astype(np.float32)
 
     # ---- its width and depth at each height ----
 
@@ -193,13 +222,13 @@ class Block:
         T, P, t = self.top, self.ppm, self.levels[0]
         L, R, D = self.at(self.L, t), self.at(self.R, t), self.at(self.D, t)
         H = self.Y(t)
-        bx, by, ro, ri = self.bowl
         # paint pixels from the block's own place (the top view's width is the front's)
         def px(x, z):
             return (x - L) / (R - L) * (T.W - 6) + 3, (D - z) / (2 * D) * (T.rows - 6) + 3
         def back(c, r):
             return L + (c - 3) / (T.W - 6) * (R - L), D - (r - 3) / (T.rows - 6) * 2 * D
         def y(c, r):
+            bx, by, ro, ri = min(self.bowls, key=lambda b: math.hypot(c - b[0], r - b[1]))
             q = math.hypot(c - bx, r - by)
             if q < ri:
                 k = q / ri
@@ -220,10 +249,11 @@ class Block:
         inset = 0.022
         for x, z in ring:
             V.append(mathutils.Vector((min(max(x, L + inset + WORN), R - inset - WORN), min(max(z, -D + inset + WORN), D - inset - WORN))))
-        for q, m in ((ro + 5, 36), (ro, 36), (ri, 36), (ri * 0.9, 36), (ri * 0.72, 24), (ri * 0.45, 14), (0, 1)):
-            for i in range(m):
-                a = 2 * math.pi * i / m
-                V.append(mathutils.Vector(back(bx + q * math.cos(a), by + q * math.sin(a))))
+        for bx, by, ro, ri in self.bowls:
+            for q, m in ((ro + 5, 36), (ro, 36), (ri, 36), (ri * 0.9, 36), (ri * 0.72, 24), (ri * 0.45, 14), (0, 1)):
+                for i in range(m):
+                    a = 2 * math.pi * i / m
+                    V.append(mathutils.Vector(back(bx + q * math.cos(a), by + q * math.sin(a))))
         got = delaunay_2d_cdt(V, [(i, (i + 1) % n) for i in range(n)], [], 1, 1e-5)
         base = len(mesh.v)
         for i, v in enumerate(got[0]):
@@ -231,6 +261,7 @@ class Block:
             e = any(o < n for o in got[3][i])
             mesh.v.append((v.x, H - WORN if e else y(c, r), v.y))
             nrm = mathutils.Vector((0, 1, 0))
+            bx, by, ro, ri = min(self.bowls, key=lambda b: math.hypot(c - b[0], r - b[1]))
             if math.hypot(c - bx, r - by) < ri * 0.99:        # the hollow leans in
                 k = math.hypot(c - bx, r - by) / ri
                 slope = 0.125 * 2.6 * k ** 1.6 / (ri / P)
@@ -267,6 +298,9 @@ class Block:
 
     def textures(self, folder):
         F, S, T = self.front, self.side, self.top
+        for i, face in enumerate((F, S, T)):
+            face.name = self.name
+            face.paint = face.weather(face.paint, i)
         base = np.zeros((ATLAS, ATLAS, 3), np.float32) + F.paint[-40:-10].mean((0, 1))
         full = np.zeros((ATLAS, ATLAS), np.float32)
         cut = np.zeros((ATLAS, ATLAS), bool)
@@ -279,12 +313,13 @@ class Block:
             hh = face.h.copy()
             if face is T:
                 yy, xx = np.mgrid[0:h, 0:w]
-                q = np.hypot(xx - self.bowl[0], yy - self.bowl[1])
-                hh = np.where(q < self.bowl[3], 0.3 * hh, 0.6 * hh)
+                inner = np.zeros(hh.shape, bool)
+                for b in self.bowls:
+                    inner |= np.hypot(xx - b[0], yy - b[1]) < b[3]
+                hh = np.where(inner, 0.3 * hh, 0.6 * hh)
             full[v:v + h, u:u + w] = hh
             cut[v:v + h, [u, u + w - 1]] = True
             cut[[v, v + h - 1], u:u + w] = True
-        base = np.clip(base + 0.35 * (base - im.blur(base, 1)), 0, 1)
         im.save(os.path.join(folder, self.name + "_tex.png"), base)
         gx, gy = np.zeros_like(full), np.zeros_like(full)
         gx[:, 1:-1] = (full[:, 2:] - full[:, :-2]) * 0.5 * self.ppm

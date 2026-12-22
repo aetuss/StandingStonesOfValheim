@@ -156,6 +156,7 @@ namespace StandingStonesOfValheim
 #if !SSOV_OLD
             else if (what == "old_check") yield return OldCheck();
             else if (what.StartsWith("look ")) yield return Looks(what.Substring(5).Split(' '));
+            else if (what.StartsWith("things ")) yield return Things(what.Substring(7).Split(' '));
             else yield return All(what == "full");
 #endif
             Quit();
@@ -504,10 +505,14 @@ namespace StandingStonesOfValheim
 
         static IEnumerator Looks(string[] ids)
         {
+            bool swift = ids[0] == "swift";
+            string counts;
+            Check("every stone in this world", Placed(out counts), counts);
             foreach (string id in ids)
             {
-                if (id == "quick") continue; // (first word: by day only)
+                if (id == "quick" || id == "swift") continue; // (first word: by day only; or few pictures of many stones)
                 if (id == "altar") { yield return AltarLook(); continue; }
+                if (id.StartsWith("things:")) { yield return Things(id.Substring(7).Split(',')); continue; }
                 Stone stone = Stone.Find(id);
                 List<ZoneSystem.LocationInstance> places = stone != null ? Commands.Instances(stone) : null;
                 if (places == null || places.Count == 0) { Check(id, false, "no such stone here"); continue; }
@@ -515,7 +520,7 @@ namespace StandingStonesOfValheim
                 Vector3 at = places[0].m_position;
                 player.TeleportTo(at + new Vector3(7f, 1f, 7f), Quaternion.identity, true);
                 yield return Arrived();
-                yield return Wait(5f);
+                yield return Wait(swift ? 2f : 5f);
                 StandingStone here = null;
                 foreach (StandingStone s in MapPins.Loaded)
                     if (s != null && s.m_stoneId == id && Utils.DistanceXZ(s.transform.position, at) < 20f) here = s;
@@ -526,6 +531,7 @@ namespace StandingStonesOfValheim
                 if (body == null) continue;
                 foreach (RuneCarving rune in root.GetComponentsInChildren<RuneCarving>())
                     Note("  rune at " + root.InverseTransformPoint(rune.transform.position).ToString("F2") + ", pillar bounds " + body.bounds.size.ToString("F2"));
+                Safe(id + " props", () => MeasureProps(id, root, here.transform));
                 // whether a player is stopped by it: a ball of a player's size thrown at each side
                 foreach (Vector3 way in new[] { root.forward, -root.forward, root.right, -root.right })
                 {
@@ -540,7 +546,22 @@ namespace StandingStonesOfValheim
                 if (Hud.instance != null) Hud.instance.gameObject.SetActive(false);
                 Vector3 f = -root.forward, r = root.right;
                 Weather("Clear", 0.5f);
-                yield return Wait(15f);
+                yield return Wait(swift ? 5f : 15f);
+                if (swift)
+                {
+                    yield return Shoot(cam, ground, f * 6.5f + Vector3.up * 1.8f, 1.7f, id + "_01_front");
+                    yield return Shoot(cam, ground, f * 5f + r * 4f + Vector3.up * 1.9f, 1.7f, id + "_02_turned");
+                    yield return Shoot(cam, ground, -f * 6.3f + r * 1.2f + Vector3.up * 1.9f, 1.6f, id + "_03_back");
+                    yield return Shoot(cam, ground, f * 4.0f + Vector3.up * 2.3f, 0.35f, id + "_04_things_front");
+                    yield return Shoot(cam, ground, -f * 4.0f + Vector3.up * 2.3f, 0.35f, id + "_05_things_back");
+                    yield return Shoot(cam, ground, f * 2.6f + Vector3.up * 1.8f, 1.8f, id + "_06_close");
+                    Weather("Clear", 0.99f);
+                    yield return Wait(4f);
+                    yield return Shoot(cam, ground, f * 6f + Vector3.up * 1.8f, 1.7f, id + "_07_night");
+                    Weather("", 0.5f);
+                    GameCamera.instance.enabled = true;
+                    continue;
+                }
                 yield return Shoot(cam, ground, f * 6.5f + Vector3.up * 1.8f, 1.7f, id + "_01_day_front");
                 yield return Shoot(cam, ground, f * 5f + r * 4f + Vector3.up * 1.9f, 1.7f, id + "_02_day_turned");
                 yield return Shoot(cam, ground, r * 6.5f + Vector3.up * 1.9f, 1.7f, id + "_03_day_side");
@@ -571,12 +592,103 @@ namespace StandingStonesOfValheim
             }
         }
 
+        // The game's things one by one, to choose props by: whether it's there, how big, and a picture of it as it lies.
+        static IEnumerator Things(string[] names)
+        {
+            Player player = Player.m_localPlayer;
+            Weather("Clear", 0.5f);
+            yield return Wait(8f);
+            Camera cam = Utils.GetMainCamera();
+            GameCamera.instance.enabled = false;
+            Hud.instance.gameObject.SetActive(false);
+            // up in the air, on a plain floor
+            Vector3 at = player.transform.position + Vector3.up * 60f;
+            player.transform.position += Vector3.right * 12f;
+            GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.position = at + Vector3.down * 0.05f;
+            floor.transform.localScale = new Vector3(14f, 0.1f, 8f);
+            const int row = 6;
+            for (int k = 0; k < names.Length; k += row)
+            {
+                List<GameObject> made = new List<GameObject>();
+                string line = "";
+                for (int i = k; i < Mathf.Min(k + row, names.Length); i++)
+                {
+                    GameObject go = Still.Copy(new[] { names[i] }, floor.transform.parent);
+                    if (go == null) { Note("  " + names[i] + ": NOT THERE"); line += " -"; continue; }
+                    Bounds b = Still.Bounds(go, go.transform);
+                    int can = 0, parts = 0;
+                    foreach (MeshFilter f in go.GetComponentsInChildren<MeshFilter>()) { parts++; if (f.sharedMesh.isReadable) can++; }
+                    Transform attach = null;
+                    foreach (Transform c in PrefabOf(names[i]).GetComponentsInChildren<Transform>(true)) if (c.name == "attach") attach = c;
+                    Note("  " + names[i] + ": size " + b.size.ToString("F2") + ", from " + b.min.ToString("F2") + ", parts " + parts + ", readable " + can + ", lights " + PrefabOf(names[i]).GetComponentsInChildren<Light>(true).Length + ", grip " + (attach != null ? PrefabOf(names[i]).transform.InverseTransformPoint(attach.position).ToString("F2") : "-"));
+                    float s = 1.3f / Mathf.Max(0.05f, Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)));
+                    go.transform.localScale = Vector3.one * s;
+                    go.transform.position = at + new Vector3((i - k - (row - 1) / 2f) * 1.7f, 0f, 0f) - new Vector3(b.center.x, b.min.y, b.center.z) * s;
+                    made.Add(go);
+                    line += " " + names[i];
+                }
+                cam.transform.SetPositionAndRotation(at + new Vector3(0f, 4.2f, -6.2f), Quaternion.LookRotation(new Vector3(0f, -4f, 6.2f)));
+                yield return Wait(0.4f);
+                yield return Picture("things_" + (k / row).ToString("00"));
+                Note("things_" + (k / row).ToString("00") + ":" + line);
+                foreach (GameObject go in made) Object.Destroy(go);
+                yield return null;
+            }
+            Object.Destroy(floor);
+            GameCamera.instance.enabled = true;
+        }
+
+        static GameObject PrefabOf(string name) { return Jotunn.Managers.PrefabManager.Instance.GetPrefab(name); }
+
+        // How a stone's props really lie, by their own points: under or over the ground, or inside the pillar.
+        static void MeasureProps(string id, Transform root, Transform pillar)
+        {
+            MeshCollider hull = pillar.GetComponent<MeshCollider>();
+            Bounds stone = hull != null ? hull.sharedMesh.bounds : new Bounds();
+            foreach (Transform child in root)
+            {
+                if (child.name.StartsWith("SSoV_") || child.name.StartsWith("Rock_") || child.name.StartsWith("rock4")) continue;
+                float low = float.MaxValue, top = float.MinValue;
+                int inside = 0, all = 0, buried = 0;
+                bool real = true;
+                foreach (MeshFilter filter in child.GetComponentsInChildren<MeshFilter>())
+                {
+                    Renderer r = filter.GetComponent<Renderer>();
+                    if (filter.sharedMesh == null || r == null || !r.enabled) continue;
+                    if (!filter.sharedMesh.isReadable) real = false;
+                    Vector3[] points = Still.Points(filter.sharedMesh);
+                    int step = Mathf.Max(1, points.Length / 300);
+                    for (int i = 0; i < points.Length; i += step)
+                    {
+                        Vector3 p = filter.transform.TransformPoint(points[i]);
+                        float over = p.y - Effects.OnGround(p).y;
+                        low = Mathf.Min(low, over);
+                        top = Mathf.Max(top, over);
+                        all++;
+                        if (over < -0.01f) buried++;
+                        Vector3 q = pillar.InverseTransformPoint(p);
+                        if (hull != null && q.y < stone.max.y && Mathf.Abs(q.x) < stone.extents.x * 0.96f && Mathf.Abs(q.z) < Mathf.Lerp(stone.extents.z, 0.23f, Mathf.Clamp01(q.y / stone.max.y)) * 0.98f) inside++;
+                    }
+                }
+                if (all == 0) continue;
+                Vector3 at = root.InverseTransformPoint(child.position);
+                SettleOnGround settle = child.GetComponent<SettleOnGround>();
+                float lift = settle != null ? Mathf.Max(0f, -settle.m_sink) : 0f; // (laid on another thing, or on snow)
+                bool good = low < lift + 0.03f && inside == 0 && buried < all * 0.6f;
+                Check(id + "'s " + child.name, good, "lowest " + low.ToString("F2") + ", top " + top.ToString("F2") + ", buried " + (100 * buried / all) + "%, in the stone " + inside + "/" + all + ", at " + at.ToString("F1") + (real ? "" : " (by its box)"));
+            }
+        }
+
         // The altar as a player builds it: put down through the game's own placing, then looked at and used.
         static IEnumerator AltarLook()
         {
             Player player = Player.m_localPlayer;
             Weather("Clear", 0.5f);
             yield return Wait(12f);
+            // (an altar left by an earlier run stood in the same place)
+            foreach (RuneAltarPiece old in Object.FindObjectsByType<RuneAltarPiece>(FindObjectsSortMode.None)) ZNetScene.instance.Destroy(old.gameObject);
+            yield return Wait(1f);
             Vector3 ground = Effects.OnGround(player.transform.position + player.transform.forward * 4f);
             GameObject altar = Object.Instantiate(ZNetScene.instance.GetPrefab(RuneAltar.PrefabName), ground, Quaternion.LookRotation(player.transform.position - ground));
             yield return Wait(1.5f);
@@ -602,6 +714,41 @@ namespace StandingStonesOfValheim
             }
             yield return Shoot(cam, ground, f * 1.4f + Vector3.up * 1.1f, 0.6f, "altar_03_close");
             yield return Shoot(cam, ground, f * 1.0f + Vector3.up * 2.1f, 1.0f, "altar_04_bowl");
+            // its bowls, two gods at a time (as the front sees them: the first slot's on the left)
+            AltarBowls bowls = altar.GetComponent<AltarBowls>();
+            bowls.enabled = false;
+            for (int i = 0; i < Stone.All.Length; i += 2)
+            {
+                Stone a = Stone.All[i], b = Stone.All[i + 1];
+                Safe("bowls", () => bowls.Show(a, b));
+                int parts = 0;
+                foreach (Renderer x in altar.GetComponentsInChildren<Renderer>()) parts++;
+                Check("bowls of " + a.Id + " and " + b.Id, parts > 2, parts + " parts");
+                yield return Shoot(cam, ground, root.forward * 0.95f + Vector3.up * 1.95f, 1.05f, "bowls_" + (i / 2).ToString("00") + "_" + a.Id + "_" + b.Id);
+            }
+            bowls.Show(null, null);
+            Safe("bowls' rule", () =>
+            {
+                Fresh();
+                Stone one, two;
+                AltarBowls.Of(player, out one, out two);
+                Check("nothing bound: both bowls empty", one == null && two == null);
+                StoneData.AddBound(player, "Tyr");
+                AltarBowls.Of(player, out one, out two);
+                Check("one bound, none chosen: it's in the first", one != null && one.Id == "Tyr" && two == null);
+                StoneData.AddBound(player, "Thor");
+                StoneData.SetActive(player, Stone.Find("Tyr"));
+                StoneData.OpenSlot2(player);
+                StoneData.SetActive2(player, Stone.Find("Thor"));
+                AltarBowls.Of(player, out one, out two);
+                Check("two chosen: one in each", one != null && one.Id == "Tyr" && two != null && two.Id == "Thor");
+                StoneData.SetActive(player, Stone.Find("Odin"));
+                AltarBowls.Of(player, out one, out two);
+                Check("one chosen at its stone, not bound: the bound one's things stay", one != null && one.Id == "Tyr" && two != null && two.Id == "Thor");
+            });
+            bowls.enabled = true;
+            yield return Wait(1.2f);
+            yield return Shoot(cam, ground, root.forward * 2f + root.right * 1.1f + Vector3.up * 1.9f, 0.8f, "altar_04_filled");
             Weather("Clear", 0.99f);
             yield return Wait(6f);
             yield return Shoot(cam, ground, f * 2.2f + r * 1.2f + Vector3.up * 1.8f, 0.6f, "altar_05_night");
@@ -620,6 +767,7 @@ namespace StandingStonesOfValheim
             GameCamera.instance.enabled = true;
             Weather("", 0.5f);
             ZNetScene.instance.Destroy(altar);
+            yield return Wait(3f);
         }
 
         static void Weather(string name, float time)

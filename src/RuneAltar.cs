@@ -79,6 +79,7 @@ namespace StandingStonesOfValheim
             wear.m_noSupportWear = true;
             CopyEffects(piece, wear);
             go.AddComponent<RuneAltarPiece>();
+            if (own) go.AddComponent<AltarBowls>();
 
             PieceConfig config = new PieceConfig();
             config.Name = Token;
@@ -93,7 +94,7 @@ namespace StandingStonesOfValheim
 
         // The altar's own model in place of the vegvisir it's cloned from: the clone's meshes, lights, glow and
         // colliders go, ours goes in on the same layer. It stands on the same point, so altars already built stay
-        // where they are. A pale blue rune (Ansuz, Odin's, as on its icon) glows at the bottom of its bowl.
+        // where they are. Its two bowls are filled by AltarBowls.
         static bool OwnModel(GameObject go)
         {
             Mesh mesh;
@@ -114,14 +115,6 @@ namespace StandingStonesOfValheim
             model.AddComponent<MeshFilter>().sharedMesh = mesh;
             MeshRenderer renderer = model.AddComponent<MeshRenderer>();
             if (material != null) renderer.sharedMaterial = material;
-            GameObject rune = new GameObject("SSoV_AltarRune");
-            rune.layer = layer;
-            rune.transform.SetParent(model.transform, false);
-            rune.transform.localPosition = new Vector3(0f, 1.015f, 0f);
-            rune.transform.localRotation = Quaternion.Euler(90f, 180f, 0f); // read from the piece's front
-            rune.transform.localScale = Vector3.one * 0.30f;
-            SpriteRenderer sprite = rune.AddComponent<SpriteRenderer>();
-            sprite.sprite = Runes.Carving(Rune.Ansuz, new Color(0.65f, 0.8f, 1f), "Altar");
             return true;
         }
 

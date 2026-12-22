@@ -169,7 +169,8 @@ namespace StandingStonesOfValheim
             return dot;
         }
 
-        // The rune alone, glowing on a clear background, to put on the pillar.
+        // The rune alone, glowing on a clear background, to put on the pillar: a dark cut around it, so it reads in
+        // the sun on pale stone too.
         internal static Sprite Carving(Stone stone) { return Carving(stone.Rune, stone.Glow, stone.Id); }
 
         internal static Sprite Carving(Rune rune, Color glow, string id)
@@ -183,9 +184,10 @@ namespace StandingStonesOfValheim
                 {
                     float d = Distance(strokes, new Vector2((x + 0.5f) / size, (y + 0.5f) / size));
                     float core = Mathf.Clamp01((0.045f - d) / 0.012f);
-                    float halo = Mathf.Clamp01((0.12f - d) / 0.075f);
-                    Color c = Color.Lerp(glow, Color.white, core * 0.35f);
-                    c.a = Mathf.Max(core, halo * halo * 0.55f);
+                    float cut = Mathf.Clamp01((0.068f - d) / 0.014f);
+                    float halo = Mathf.Clamp01((0.13f - d) / 0.075f);
+                    Color c = Color.Lerp(new Color(glow.r, glow.g, glow.b, halo * halo * 0.4f), new Color(glow.r * 0.12f, glow.g * 0.12f, glow.b * 0.12f, 0.85f), cut);
+                    c = Color.Lerp(c, Color.Lerp(glow, Color.white, 0.15f), core);
                     pixels[y * size + x] = c;
                 }
             tex.SetPixels(pixels);

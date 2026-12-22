@@ -1,4 +1,4 @@
-# The rune altar: Yggdrasil on its faces, a bowl for offerings on top. (blender --background --factory-startup --python altar.py -- <folder> [nolook | views])
+# The rune altar: Yggdrasil on its faces, two bowls for offerings on top, one for each stone that can be chosen. (blender --background --factory-startup --python altar.py -- <folder> [nolook | views])
 import os
 import sys
 
@@ -18,5 +18,5 @@ block = _block.Block(
             p(400, 620), p(290, 615), p(560, 700), p(985, 690), p(1070, 640), p(1160, 690), p(1270, 610), p(765, 590), p(650, 635),
             p(100, 440), p(60, 300), p(1480, 300), p(300, 180), p(1250, 170), p(240, 300), p(1190, 250), p(400, 330), p(1130, 330),
             p(540, 60), p(1010, 130), p(740, 655), p(835, 635)],
-    bowl=(1190, 334, 101, 87))
+    bowl=(1190, 334, 101, 87), bowls=[(1085, 334, 94), (1295, 334, 94)])
 _stone.main(block)

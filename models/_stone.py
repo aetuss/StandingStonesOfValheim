@@ -34,11 +34,14 @@ class Stone:
     rows = ROWS
     rim = 0.05       # how much the outer edge is worn down
     middle = ()
+    clear = ()
+    edge = 26        # what stands wholly within this of the lowered field's edge is a piece of the frame's drawn line
     horns = False
+    tone = 0.46      # its paint is made at least this light: in the game's shade a dark stone is a black shape
     frame = 7        # how near the lowered field's edge a thin mark is the frame's own drawn line (pixels)
 
     def __init__(self, name, picture, face, side, panel, ground, rune=None, side_picture=None, height=3.8,
-                 lowered=0.05, raised=0.055, thick=(0.70, 0.46), seed=1, speck=5.0, strips=2, side_w=SIDE_W, corner=2.6, middle=(), pale_side=False, horns=False, gain=1.0):
+                 lowered=0.05, raised=0.055, thick=(0.70, 0.46), seed=1, speck=5.0, strips=2, side_w=SIDE_W, corner=2.6, middle=(), pale_side=False, horns=False, gain=1.0, clear=()):
         # speck: marks thinner than twice this (pixels) aren't figures. strips, side_w: the side's paint, once for
         # each side or one for both, and its width in the atlas (a broad face leaves less room).
         self.name, self.height, self.thick = name, height, thick
@@ -50,6 +53,8 @@ class Stone:
         # horns: its top has two points with a dip between them. gain: its paint made lighter (a stone drawn nearly
         # black is a black shape in the game's shade).
         self.horns = horns
+        # clear: (x, y, r) where something small was left standing on the lowered ground that isn't a figure.
+        self.clear = [to_(p, face, self.rows) + (p[2] * self.rows / (face[3] - face[1]),) for p in clear]
         self.rand = random.Random(seed)
         pic = im.load(picture)
         x0, y0, x1, y1 = face
@@ -68,11 +73,17 @@ class Stone:
         self._relief([to(p) for p in panel], [to(p) for p in ground], lowered, raised)
         sp = pic if side_picture is None else im.load(side_picture)
         x0, y0, x1, y1 = side
-        self.side = self._side_paint(sp, side)
-        if pale_side:
-            g = im.grey(self.side)
-            own = self.paint[int(0.88 * self.rows):int(0.97 * self.rows), int(0.3 * self.W):int(0.7 * self.W)].mean((0, 1))
-            self.side = np.clip(own[None, None] * (g / g.mean())[:, :, None], 0, 1).astype(np.float32)
+        # The side view's broad lights are left out (they turned into pale blotches on the real side): this stone's own
+        # plain colour, with only the drawing's cracks and chips, and its moss where the picture is this stone's.
+        s = self._side_paint(sp, side)
+        g = im.grey(s)
+        own = self.paint[int(0.88 * self.rows):int(0.97 * self.rows), int(0.3 * self.W):int(0.7 * self.W)].mean((0, 1))
+        fine = np.clip(g - im.blur(g, 14), -0.16, 0.05)
+        out = own[None, None] * (1 + 1.1 * fine / max(float(g.mean()), 0.2))[:, :, None]
+        if not pale_side:
+            moss = im.blur(np.clip((s[:, :, 1] - np.maximum(s[:, :, 0], s[:, :, 2])) / 0.05, 0, 1), 2)[:, :, None]
+            out = out * (1 - 0.8 * moss) + s * 0.8 * moss
+        self.side = np.clip(out, 0, 1).astype(np.float32)
 
     def _side_paint(self, pic, box):
         """The side view's broad middle, each row stretched to the strip's width: without its drawn outline and the
@@ -213,6 +224,12 @@ class Stone:
         figure &= ~(near_edge & ~im.grow(im.shrink(figure, 9.0), 9.0))
         low = im.blur((inside & ~figure).astype(np.float32), 2) > 0.5   # (its edge without teeth)
         figure = inside & ~low & im.grow(figure, 3)
+        if self.edge:
+            whole = im.flood(figure, figure & (im.distance(inside) > self.edge))
+            low, figure = low | (figure & ~whole), whole
+        for x, y, r in self.clear:
+            spot = (xx - x) ** 2 + (yy - y) ** 2 < r * r
+            low, figure = low | (spot & inside), figure & ~spot
         self.figure = figure
         px = 1.0 / self.ppm
         h = np.zeros((H, W), np.float32)
@@ -358,6 +375,13 @@ class Stone:
         for a, b in zip(E, E[1:]):
             lengths.append(lengths[-1] + math.dist(a, b))
         apex = max(range(n), key=lambda i: E[i][1])
+        # (how far it's cut in or out changes slowly along the stone: each point its own way made a crumple of triangles)
+        knots = [[self.rand.uniform(-0.01, 0.035) for _ in range(int(lengths[-1] / 0.9) + 3)] for _ in cuts]
+        def worn(j, at):
+            k = at / 0.9
+            i, f = int(k), k - int(k)
+            f = f * f * (3 - 2 * f)
+            return knots[j][i] * (1 - f) + knots[j][i + 1] * f
         for i, (x, y) in enumerate(E):
             a, b = E[max(0, i - 1)], E[min(n - 1, i + 1)]
             tx, ty = b[0] - a[0], b[1] - a[1]
@@ -366,10 +390,22 @@ class Stone:
             z = self.half(y) + e_h[i]
             row = []
             for j, c in enumerate(cuts):
-                push = 0.0 if j in (0, 3) else self.rand.uniform(-0.012, 0.04)
-                slide = 0.0 if j in (0, 3) else self.rand.uniform(-0.10, 0.10)
+                push = 0.0 if j in (0, 3) else worn(j, lengths[i])
+                slide = 0.0
                 row.append((x + nx * push, y + ny * push, z * (c + slide)))
             rows.append(row)
+        # each point's light: the mean of the planes around it, so a plane turns into the next softly; where the outline
+        # itself turns sharply (a shoulder, a chip) the edge stays an edge
+        flat = {}
+        for i in range(n - 1):
+            for j in range(3):
+                a, b, c, d = (mathutils.Vector(p) for p in (rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]))
+                nrm = (c - a).cross(d - b)
+                out = mathutils.Vector((-(E[i + 1][1] - E[i][1]), E[i + 1][0] - E[i][0], 0))
+                flat[i, j] = (nrm if nrm.dot(out) > 0 else -nrm).normalized()
+        def soft_n(i, j, me):
+            near = [flat[a, b] for a in (i - 1, i) for b in (j - 1, j) if (a, b) in flat and flat[a, b].dot(me) > 0.86]
+            return tuple(sum(near, mathutils.Vector()).normalized()) if near else tuple(me)
         for i in range(n - 1):
             left = i < apex
             for j in range(3):
@@ -380,7 +416,8 @@ class Stone:
                     across = (rows[ii][jj][2] / self.half(0) + 1) / 2
                     return ((u0 + 3 + across * (self.side_w - 6)) / ATLAS, 1 - (MARGIN + 3 + (1 - along) * (self.rows - 6)) / ATLAS)
                 uvs = [uv(i, j), uv(i, j + 1), uv(i + 1, j + 1), uv(i + 1, j)]
-                for tri in ((0, 1, 2), (0, 2, 3)) if (i + j) % 2 else ((0, 1, 3), (1, 2, 3)):
+                at = [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)]
+                for tri in ((0, 1, 2), (0, 2, 3)):
                     p = [mathutils.Vector(q[k]) for k in tri]
                     nrm = (p[1] - p[0]).cross(p[2] - p[0])
                     if nrm.length < 1e-9:
@@ -394,7 +431,7 @@ class Stone:
                     b0 = len(mesh.v)
                     for k in order:
                         mesh.v.append(q[k])
-                        mesh.n.append(tuple(nrm))
+                        mesh.n.append(soft_n(at[k][0], at[k][1], flat[i, j]))
                         mesh.uv.append(uvs[k])
                     mesh.f.append((b0, b0 + 1, b0 + 2))
 
@@ -453,7 +490,36 @@ class Stone:
 
     # ---- the pictures ----
 
+    def weather(self, paint, seed=0):
+        """The drawing turned into stone. Drawn, its figures have dark lines around them and light painted on their
+        edges, and it looked like a picture stuck on the slab: the game's own things have neither, their light is the
+        game's. So the lines and the painted light are taken back (the relief and the bumps show the shape), colours
+        that aren't stone or moss fade, and a coarse grain like the game's own rock goes over it all."""
+        g = im.grey(paint)
+        mean = float(np.median(g))
+        wide = im.blur(g, 40)
+        base = mean + (wide - mean) * 0.6
+        d = g - wide
+        dark, light = np.clip(-d, 0, None), np.clip(d, 0, None)
+        new = base - 0.17 * np.tanh(dark * 0.55 / 0.17) + 0.07 * np.tanh(light * 0.6 / 0.07)
+        new = np.clip(new * max(1.0, min(1.35, self.tone / mean)), 0.03, 0.95)
+        # its colour: the stone's own, the drawn accents a third as strong; moss keeps most of its green
+        own = np.median((paint / np.maximum(g, 0.05)[:, :, None]).reshape(-1, 3), axis=0)
+        tint = (paint / np.maximum(g, 0.05)[:, :, None] - own) * np.clip(g / mean, 0, 1)[:, :, None] ** 2   # (a dark line has no colour to speak of)
+        moss = np.clip((tint[:, :, 1] - np.maximum(tint[:, :, 0], tint[:, :, 2])) / 0.08, 0, 1)
+        out = new[:, :, None] * (own + tint * (0.35 + 0.45 * moss)[:, :, None])
+        # the grain: square specks like the game's own low pictures have, and broader mottling
+        rs = np.random.RandomState(100 + seed + sum(map(ord, self.name)))
+        h, w = g.shape
+        def cells(size, soft):
+            n = rs.uniform(-1, 1, (h // size + 2, w // size + 2)).astype(np.float32)
+            n = np.repeat(np.repeat(n, size, 0), size, 1)[:h, :w]
+            return im.blur(n, soft) if soft else n
+        grain = 0.045 * cells(3, 0) + 0.045 * cells(6, 1) + 0.10 * cells(26, 9) + 0.10 * cells(70, 24)
+        return np.clip(out * (1 + grain)[:, :, None], 0, 1).astype(np.float32)
+
     def textures(self, folder):
+        self.paint, self.side = self.weather(self.paint), self.weather(self.side, 1)
         base = np.zeros((ATLAS, ATLAS, 3), np.float32) + self.paint[-60:-20, self.W // 3:self.W * 2 // 3].mean((0, 1))
         W = self.W
         face = self.paint
@@ -465,7 +531,6 @@ class Stone:
             u = MARGIN + W + MARGIN + i * (self.side_w + MARGIN)
             base[MARGIN:MARGIN + self.rows, u:u + self.side_w] = s
         base[:MARGIN], base[MARGIN + self.rows:] = base[MARGIN], base[MARGIN + self.rows - 1]
-        base = np.clip(base + 0.35 * (base - im.blur(base, 1)), 0, 1)   # (enlarged: its brush strokes crisp again)
         im.save(os.path.join(folder, self.name + "_tex.png"), base)
         # the relief's slopes, for the game's light
         full = np.zeros((ATLAS, ATLAS), np.float32)
@@ -556,6 +621,7 @@ def preview(stone, folder, only=None, size=(620, 820), samples=16):
     bump.image.colorspace_settings.name = "Non-Color"
     nm = t.nodes.new("ShaderNodeNormalMap")
     t.links.new(pic.outputs[0], shader.inputs["Base Color"])
+    nm.inputs["Strength"].default_value = 1.4   # (as the mod sets it)
     t.links.new(bump.outputs[0], nm.inputs["Color"])
     t.links.new(nm.outputs[0], shader.inputs["Normal"])
     ob.data.materials.clear()

@@ -1,5 +1,7 @@
 ## 1.2.0
 
+- Every god has a carved stone of its own: twenty new models, with the god's own things laid out around each one.
+- The rune altar has its own model too, with two bowls. Bind a stone and a bowl fills with something of its god: wolf's teeth for Tyr, fish for Njord, a skull for Hel. The second bowl is for your second slot. Everyone sees their own.
 - Four new gods, twenty stones in all: Idun (Black Forest, stamina comes back faster), Mimir (Swamp, once a day your map opens around you), Hermod (Plains, once a day free and faster running) and Sigyn (Ashlands, resistant to fire). In existing worlds their stones are added the next time the world loads.
 - Stones on your map: like the game's traders, a stone you come near shows on your map with its rune in white.
 - The daily power key (H) calls any power stone's power: Freyja's, Mimir's or Hermod's.
