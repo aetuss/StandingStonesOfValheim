@@ -1,0 +1,888 @@
+#if SSOV_DEV
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using BepInEx;
+using HarmonyLib;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace StandingStonesOfValheim
+{
+    // Development only (built with build.ps1 -Dev, never in a release): the mod tests itself in the game, with no
+    // one at the keyboard. Asked for by a file, BepInEx/config/SSoV_autotour.txt: a character's name, a world's and
+    // what to do, a line each. The game makes the character and the world if they aren't there, does the checks,
+    // writes tour.txt and pictures into BepInEx/config/SSoV_tour/<time>/ and quits. The file is renamed as it's
+    // read, so the next start is as usual.
+    // What to do: "full" everything; "numbers" the checks without the visit to each stone; "old_make" (also built
+    // into 1.1.1, SSOV_OLD) a character and world of the old version; "old_check" the same ones opened with this one.
+    [HarmonyPatch(typeof(FejdStartup), "Start")]
+    static class DevTour
+    {
+        static StreamWriter notes;
+        static string dir;
+        static bool begun;
+        static int good, bad, other;
+        static readonly List<string> errors = new List<string>();
+
+        static string Flag { get { return Path.Combine(Paths.ConfigPath, "SSoV_autotour.txt"); } }
+
+        static void Postfix()
+        {
+            if (begun || !File.Exists(Flag)) return;
+            begun = true;
+            string[] lines = File.ReadAllLines(Flag);
+            string used = Flag + ".used";
+            if (File.Exists(used)) File.Delete(used);
+            File.Move(Flag, used);
+            if (lines.Length < 3) { Plugin.Log.LogWarning("Tour: its file wants a character, a world and what to do, a line each"); return; }
+            Plugin.Instance.StartCoroutine(Run(lines[0].Trim(), lines[1].Trim(), lines[2].Trim()));
+        }
+
+        // ---- notes ----
+
+        static void Note(string what)
+        {
+            Plugin.Log.LogInfo("Tour: " + what);
+            if (notes != null) { notes.WriteLine(System.DateTime.Now.ToString("HH:mm:ss") + " " + what); notes.Flush(); }
+        }
+
+        static void Check(string what, bool ok, string detail = "")
+        {
+            if (ok) good++;
+            else bad++;
+            Note((ok ? "  ok    " : "  FAIL  ") + what + (detail.Length > 0 ? ": " + detail : ""));
+        }
+
+        // A step whose error is noted and doesn't stop the rest.
+        static void Safe(string what, System.Action step)
+        {
+            try { step(); }
+            catch (System.Exception e)
+            {
+                bad++;
+                Note("  FAIL  " + what + " threw: " + (e.InnerException ?? e));
+            }
+        }
+
+        static void OnLog(string text, string stack, LogType type)
+        {
+            if (type != LogType.Exception && type != LogType.Error) return;
+            string line = type + ": " + text + (string.IsNullOrEmpty(stack) ? "" : " @ " + stack.Split('\n')[0]);
+            bool ours = (text + stack).Contains("StandingStones");
+            if (errors.Count < 400) errors.Add((ours ? "[OURS] " : "") + line);
+        }
+
+        static IEnumerator Wait(float seconds) { yield return new WaitForSecondsRealtime(seconds); }
+
+        static IEnumerator Picture(string name)
+        {
+            yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, name + ".png"));
+            yield return null;
+            yield return null;
+        }
+
+        static void Quit()
+        {
+            Note("errors in the log: " + errors.Count);
+            Dictionary<string, int> counted = new Dictionary<string, int>();
+            foreach (string e in errors) { int n; counted.TryGetValue(e, out n); counted[e] = n + 1; }
+            foreach (KeyValuePair<string, int> e in counted) Note("  x" + e.Value + " " + e.Key);
+            Note("RESULT: " + good + " ok, " + other + " differ, " + bad + " FAIL");
+            Note("done");
+            if (notes != null) { notes.Close(); notes = null; }
+            Application.Quit();
+        }
+
+        // ---- from the main menu into the world ----
+
+        static IEnumerator Run(string character, string world, string what)
+        {
+            dir = Path.Combine(Path.Combine(Paths.ConfigPath, "SSoV_tour"), System.DateTime.Now.ToString("yyyyMMdd_HHmmss"));
+            Directory.CreateDirectory(dir);
+            notes = new StreamWriter(Path.Combine(dir, "tour.txt"));
+            Application.logMessageReceived += OnLog;
+            Note("StandingStonesOfValheim " + Plugin.Version + ", " + what + ", character " + character + ", world " + world);
+            foreach (KeyValuePair<string, BepInEx.PluginInfo> info in BepInEx.Bootstrap.Chainloader.PluginInfos) Note("  mod: " + info.Value.Metadata.Name + " " + info.Value.Metadata.Version);
+            float giveUp = Time.realtimeSinceStartup + 600f;
+            while (FejdStartup.instance == null || !Traverse.Create(FejdStartup.instance).Field("m_mainMenu").GetValue<GameObject>().activeInHierarchy)
+            {
+                if (Time.realtimeSinceStartup > giveUp) { Check("main menu", false, "never came"); Quit(); yield break; }
+                yield return Wait(1f);
+            }
+            yield return Wait(3f);
+            Traverse menu = Traverse.Create(FejdStartup.instance);
+            menu.Method("OnStartGame").GetValue();
+            yield return Wait(2f);
+            if (!PlayerProfile.HaveProfile(character.ToLower()))
+            {
+                Note("making a new character");
+                menu.Method("OnCharacterNew").GetValue();
+                yield return Wait(2f);
+                Traverse.Create(menu.Field("m_csNewCharacterName").GetValue()).Property("text").SetValue(character);
+                menu.Method("OnNewCharacterDone", new object[] { true }).GetValue();
+                yield return Wait(3f);
+            }
+            menu.Method("SetSelectedProfile", new object[] { character.ToLower() }).GetValue();
+            yield return Wait(1f);
+            menu.Method("OnCharacterStart").GetValue();
+            yield return Wait(3f);
+            if (menu.Method("FindWorld", new object[] { world }).GetValue() == null)
+            {
+                Note("making a new world");
+                menu.Method("OnWorldNew").GetValue();
+                yield return Wait(2f);
+                Traverse.Create(menu.Field("m_newWorldName").GetValue()).Property("text").SetValue(world);
+                menu.Method("OnNewWorldDone", new object[] { true }).GetValue();
+                yield return Wait(3f);
+            }
+            object chosen = menu.Method("FindWorld", new object[] { world }).GetValue();
+            if (chosen == null) { Check("world", false, "no world named " + world); Quit(); yield break; }
+            menu.Field("m_world").SetValue(chosen);
+            Toggle open = menu.Field("m_openServerToggle").GetValue<Toggle>();
+            if (open != null) open.isOn = false;
+            menu.Method("OnWorldStart").GetValue();
+            Note("starting the world");
+            while (Player.m_localPlayer == null || ZNetScene.instance == null)
+            {
+                if (Time.realtimeSinceStartup > giveUp) { Check("into the world", false, "never came in"); Quit(); yield break; }
+                yield return Wait(1f);
+            }
+            Safely(true);
+            yield return Wait(25f); // (the stones of an existing world are looked for 10 s after it loads)
+            Note("in the world");
+            if (what == "old_make") yield return OldMake();
+#if !SSOV_OLD
+            else if (what == "old_check") yield return OldCheck();
+            else yield return All(what == "full");
+#endif
+            Quit();
+        }
+
+        static void Safely(bool on)
+        {
+            Player player = Player.m_localPlayer;
+            if (player == null) return;
+            player.SetGodMode(on);
+            player.SetGhostMode(true);
+        }
+
+        static bool Placed(out string counts)
+        {
+            Dictionary<string, int> n = new Dictionary<string, int>();
+            foreach (ZoneSystem.LocationInstance i in ZoneSystem.instance.GetLocationList())
+                if (i.m_location != null && i.m_location.m_prefabName != null && i.m_location.m_prefabName.StartsWith("SSoV_"))
+                {
+                    int c;
+                    n.TryGetValue(i.m_location.m_prefabName, out c);
+                    n[i.m_location.m_prefabName] = c + 1;
+                }
+            bool all = true;
+            List<string> parts = new List<string>();
+            foreach (Stone stone in Stone.All)
+            {
+                int c;
+                n.TryGetValue(stone.LocationName, out c);
+                parts.Add(stone.Id + " " + c);
+                if (c == 0) all = false;
+            }
+            counts = string.Join(", ", parts.ToArray());
+            return all;
+        }
+
+        // ---- a character and world of the old version ----
+
+        static IEnumerator OldMake()
+        {
+            string counts;
+            bool all = Placed(out counts);
+            Check("every stone in the old version's world", all, counts);
+            Player player = Player.m_localPlayer;
+            foreach (string id in new[] { "Tyr", "Thor", "Hel" }) StoneData.AddFound(player, id);
+            StoneData.AddBound(player, "Tyr");
+            StoneData.SetActive(player, Stone.Find("Thor"));
+            StoneEffects.Apply(player);
+            StoneData.SetLastDaily(player, "Freyja", 3);
+            StoneData.SetMarkUntil(player, ZNet.instance.GetTimeSeconds() + 900);
+            Check("Thor chosen in the old version", StoneEffects.LocalHas("Thor"));
+            yield return Wait(3f);
+            Game.instance.SavePlayerProfile(true);
+            ZNet.instance.Save(true);
+            yield return Wait(8f);
+            Note("saved");
+        }
+
+#if !SSOV_OLD
+        static IEnumerator OldCheck()
+        {
+            Player player = Player.m_localPlayer;
+            yield return Wait(20f);
+            string counts;
+            bool all = Placed(out counts);
+            Check("the new gods' stones added to the old world", all, counts);
+            Check("the world marked as done", ZoneSystem.instance.GetGlobalKey(ExistingWorlds.DoneKey));
+            foreach (string id in new[] { "Tyr", "Thor", "Hel" })
+            {
+                Check(id + " still found", StoneData.HasFound(player, id));
+                Check(id + " awake", Trials.IsAwake(player, Stone.Find(id)));
+            }
+            Check("Tyr still bound", StoneData.HasBound(player, "Tyr"));
+            Check("Thor still chosen and working", StoneEffects.LocalHas("Thor"));
+            Check("Freyja's last day kept", StoneData.LastDaily(player, "Freyja") == 3, StoneData.LastDaily(player, "Freyja").ToString());
+            Check("Hel's mark kept", HelMark.IsMarked(player));
+            Check("a stone not found before sleeps", !Trials.IsAwake(player, Stone.Find("Odin")));
+            yield return Pages();
+        }
+
+        // ---- everything ----
+
+        static IEnumerator All(bool visits)
+        {
+            string counts;
+            bool all = Placed(out counts);
+            Check("every stone in the new world", all, counts);
+            Vector3 home = Player.m_localPlayer.transform.position;
+            Midday();
+            Safe("per-frame cost", Cost);
+            yield return TrialsStage();
+            if (visits) yield return Visits();
+            Player.m_localPlayer.TeleportTo(home, Quaternion.identity, true);
+            yield return Arrived();
+            yield return Altar();
+            Safe("numbers", Numbers);
+            yield return FoodAndRest();
+            yield return SecondSlotStage();
+            yield return PowersStage();
+            yield return Pages();
+            yield return Death();
+        }
+
+        static void Midday()
+        {
+            Traverse.Create(EnvMan.instance).Field("m_debugTimeOfDay").SetValue(true);
+            Traverse.Create(EnvMan.instance).Field("m_debugTime").SetValue(0.5f);
+        }
+
+        // What the mod does each frame, in microseconds (with every trial open, the most it ever does).
+        static void Cost()
+        {
+            Player player = Player.m_localPlayer;
+            StoneData.Reset(player);
+            foreach (Stone stone in Stone.All) StoneData.AddFound(player, stone.Id);
+            StoneData.SetActive(player, Stone.Find("Heimdall"));
+            StoneEffects.Apply(player);
+            Trials.Reset();
+            const int times = 2000;
+            System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < times; i++)
+            {
+                Heimdall.Tick();
+                DailyPower.Tick();
+                EffectKeeper.Tick();
+                Trials.Tick();
+                MapPins.Tick();
+                AltarPanel.Tick();
+                ExistingWorlds.Tick();
+            }
+            double each = watch.Elapsed.TotalMilliseconds * 1000.0 / times;
+            Check("per-frame work under 50 microseconds", each < 50, each.ToString("F1") + " us");
+            Fresh();
+        }
+
+        static void Fresh()
+        {
+            Player player = Player.m_localPlayer;
+            StoneData.Reset(player);
+            Trials.Reset();
+            StoneEffects.Apply(player);
+        }
+
+        static void Only(string id)
+        {
+            Player player = Player.m_localPlayer;
+            StoneData.SetActive(player, Stone.Find(id));
+            StoneData.SetActive2(player, null);
+            StoneEffects.Apply(player);
+        }
+
+        static IEnumerator Arrived()
+        {
+            float until = Time.realtimeSinceStartup + 90f;
+            yield return Wait(2f);
+            while (Player.m_localPlayer == null || Player.m_localPlayer.IsTeleporting())
+            {
+                if (Time.realtimeSinceStartup > until) { Check("teleport", false, "never arrived"); yield break; }
+                yield return Wait(0.5f);
+            }
+            yield return Wait(3f);
+        }
+
+        // ---- the trials, by what really happens in the game ----
+
+        static Character Spawn(string prefab, float ahead)
+        {
+            Player player = Player.m_localPlayer;
+            Vector3 at = player.transform.position + player.transform.forward * ahead;
+            at = Effects.OnGround(at) + Vector3.up * 0.3f;
+            GameObject go = Object.Instantiate(ZNetScene.instance.GetPrefab(prefab), at, Quaternion.identity);
+            return go.GetComponent<Character>();
+        }
+
+        static HitData Blow(float slash, Skills.SkillType skill, Character by, Vector3 at)
+        {
+            HitData hit = new HitData();
+            hit.m_damage.m_slash = slash;
+            hit.m_skill = skill;
+            hit.m_point = at;
+            hit.m_dir = Vector3.forward;
+            if (by != null) hit.SetAttacker(by);
+            return hit;
+        }
+
+        static float ProgressOf(string id)
+        {
+            return Traverse.Create(typeof(Trials)).Method("Progress", new[] { typeof(Player), typeof(Stone) }).GetValue<float>(Player.m_localPlayer, Stone.Find(id));
+        }
+
+        static ItemDrop.ItemData Item(string name)
+        {
+            GameObject prefab = ObjectDB.instance.GetItemPrefab(name);
+            ItemDrop.ItemData item = prefab.GetComponent<ItemDrop>().m_itemData.Clone();
+            item.m_dropPrefab = prefab;
+            return item;
+        }
+
+        static IEnumerator TrialsStage()
+        {
+            Note("TRIALS");
+            Player player = Player.m_localPlayer;
+            Fresh();
+            foreach (Stone stone in Stone.All) StoneData.AddFound(player, stone.Id);
+            Trials.Changed();
+            yield return Wait(1.5f);
+
+            Character near = Spawn("Greyling", 5f);
+            yield return Wait(1.5f);
+            Safe("melee kill", () => near.Damage(Blow(5000f, Skills.SkillType.Swords, player, near.transform.position)));
+            yield return Wait(1.5f);
+            Check("a melee kill counts for Vidarr", ProgressOf("Vidarr") == 1f, ProgressOf("Vidarr").ToString());
+            Check("... for Baldr", ProgressOf("Baldr") == 1f, ProgressOf("Baldr").ToString());
+            Check("... for Freyja", ProgressOf("Freyja") == 1f, ProgressOf("Freyja").ToString());
+
+            Character far = Spawn("Greyling", 40f);
+            yield return Wait(1.5f);
+            Safe("ranged kill", () => far.Damage(Blow(5000f, Skills.SkillType.Bows, player, far.transform.position)));
+            yield return Wait(1.5f);
+            Check("a kill from 40 m wakes Ullr", StoneData.IsAwake(player, "Ullr"));
+
+            Character burnt = Spawn("Greyling", 6f);
+            yield return Wait(1.5f);
+            float before = ProgressOf("Odin");
+            Safe("magic kill", () => burnt.Damage(Blow(5000f, Skills.SkillType.ElementalMagic, player, burnt.transform.position)));
+            yield return Wait(1.5f);
+            Check("a magic kill counts for Odin", ProgressOf("Odin") == before + 1f, ProgressOf("Odin").ToString());
+
+            Character asleep = Spawn("Troll", 8f);
+            yield return Wait(1f);
+            Safe("sneak attack", () =>
+            {
+                HitData stab = Blow(5f, Skills.SkillType.Knives, player, asleep.transform.position);
+                stab.m_backstabBonus = 3f;
+                asleep.Damage(stab);
+            });
+            yield return Wait(1f);
+            Check("a sneak attack wakes Loki", StoneData.IsAwake(player, "Loki"));
+            if (asleep != null) ZNetScene.instance.Destroy(asleep.gameObject);
+
+            GameObject beech = ZNetScene.instance.GetPrefab("Beech1");
+            GameObject tree = Object.Instantiate(beech, Effects.OnGround(player.transform.position + player.transform.right * 9f), Quaternion.identity);
+            yield return Wait(1f);
+            Safe("tree", () =>
+            {
+                HitData chop = new HitData();
+                chop.m_damage.m_chop = 5000f;
+                chop.m_toolTier = 10;
+                chop.m_point = tree.transform.position + Vector3.up;
+                chop.m_dir = Vector3.forward;
+                chop.SetAttacker(player);
+                tree.GetComponent<TreeBase>().Damage(chop);
+            });
+            yield return Wait(2f);
+            Check("a felled tree counts for Freyr", ProgressOf("Freyr") == 1f, ProgressOf("Freyr").ToString());
+
+            Safe("berries", () =>
+            {
+                for (int i = 0; i < 5; i++)
+                {
+                    player.ClearFood();
+                    player.EatFood(Item("Raspberry"));
+                }
+            });
+            Check("five berries wake Idun", StoneData.IsAwake(player, "Idun"), ProgressOf("Idun").ToString());
+
+            Safe("foods", () =>
+            {
+                player.ClearFood();
+                foreach (string food in new[] { "Raspberry", "CookedMeat", "Honey" }) player.EatFood(Item(food));
+            });
+            yield return Wait(2f);
+            Check("three foods wake Frigg", StoneData.IsAwake(player, "Frigg"), player.GetFoods().Count + " foods");
+
+            int poison = "Poison".GetStableHashCode();
+            Safe("poison", () => player.GetSEMan().AddStatusEffect(poison, true, 0, 0f, 0));
+            yield return Wait(0.5f);
+            Safe("poison ends", () => player.GetSEMan().RemoveStatusEffect(poison, true));
+            yield return Wait(0.5f);
+            Check("poison outlived wakes Eir", StoneData.IsAwake(player, "Eir"));
+
+            player.ClearFood();
+            Fresh();
+        }
+
+        // ---- every stone, as a player meets it ----
+
+        static IEnumerator Visits()
+        {
+            Note("STONES");
+            Camera cam = Utils.GetMainCamera();
+            foreach (Stone stone in Stone.All)
+            {
+                Player player = Player.m_localPlayer;
+                List<ZoneSystem.LocationInstance> places = Commands.Instances(stone);
+                if (places.Count == 0) { Check(stone.Id + "'s stone", false, "none in the world"); continue; }
+                Vector3 at = places[0].m_position;
+                player.TeleportTo(at + new Vector3(6f, 1f, 6f), Quaternion.identity, true);
+                yield return Arrived();
+                StandingStone here = null;
+                float until = Time.realtimeSinceStartup + 30f;
+                while (here == null && Time.realtimeSinceStartup < until)
+                {
+                    foreach (StandingStone s in MapPins.Loaded)
+                        if (s != null && s.m_stoneId == stone.Id && Utils.DistanceXZ(s.transform.position, at) < 20f) here = s;
+                    yield return Wait(0.5f);
+                }
+                if (here == null) { Check(stone.Id + "'s stone", false, "not built at " + at.ToString("F0")); continue; }
+                Midday();
+                yield return Wait(2.5f); // (its things settle on the ground)
+                Transform root = here.transform.parent;
+                Vector3 ground = Effects.OnGround(here.transform.position);
+                Vector3 stand = Effects.OnGround(here.transform.position - root.forward * 4.2f + root.right * 2f) + Vector3.up * 0.2f;
+                player.transform.position = stand;
+                player.transform.rotation = Quaternion.LookRotation(root.forward);
+                if (GameCamera.instance != null) GameCamera.instance.enabled = false;
+                yield return View(cam, ground, -root.forward * 6.5f - root.right * 1.5f + Vector3.up * 2.4f);
+                yield return Picture("stone_" + stone.Id + "_1_front");
+                yield return View(cam, ground, root.forward * 6f + root.right * 2f + Vector3.up * 2.4f);
+                yield return Picture("stone_" + stone.Id + "_2_back");
+                yield return View(cam, ground, -root.forward * 6.5f - root.right * 1.5f + Vector3.up * 2.4f);
+
+                Safe(stone.Id + " asleep choice", () => here.Interact(player, false, true));
+                Check(stone.Id + " can't be chosen asleep", !StoneData.IsActive(player, stone.Id) && StoneData.HasFound(player, stone.Id));
+                yield return Wait(0.6f);
+                Safe(stone.Id + " read", () => here.Interact(player, false, false));
+                yield return Wait(1.2f);
+                Check(stone.Id + "'s text opens", TextViewer.instance.IsVisible());
+                yield return Picture("stone_" + stone.Id + "_3_text");
+                TextViewer.instance.Hide();
+                yield return Wait(2f);
+                StoneData.AddAwake(player, stone.Id);
+                Trials.Reset();
+                Safe(stone.Id + " chosen", () => here.Interact(player, false, true));
+                yield return Wait(0.5f);
+                yield return Picture("stone_" + stone.Id + "_4_chosen");
+                Check(stone.Id + " chosen and working", StoneEffects.LocalHas(stone.Id));
+                yield return Wait(0.6f);
+                yield return Picture("stone_" + stone.Id + "_5_chosen");
+                Check(stone.Id + " on the map", StoneData.SeenHere(player).Contains(stone.Id + ":"));
+                if (GameCamera.instance != null) GameCamera.instance.enabled = true;
+            }
+        }
+
+        static IEnumerator View(Camera cam, Vector3 ground, Vector3 offset)
+        {
+            Vector3 from = ground + offset;
+            Vector3 floor = Effects.OnGround(from);
+            if (from.y < floor.y + 1f) from.y = floor.y + 1f;
+            cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(ground + Vector3.up * 1.6f - from));
+            yield return Wait(0.4f);
+        }
+
+        // ---- the altar, with its real buttons ----
+
+        static GameObject Panel { get { return Traverse.Create(typeof(AltarPanel)).Field("panel").GetValue<GameObject>(); } }
+
+        static IEnumerator Altar()
+        {
+            Note("ALTAR");
+            Player player = Player.m_localPlayer;
+            foreach (Stone stone in Stone.All)
+            {
+                StoneData.AddFound(player, stone.Id);
+                StoneData.AddAwake(player, stone.Id);
+            }
+            Trials.Reset();
+            Inventory bag = player.GetInventory();
+            bag.RemoveAll();
+            foreach (Stone stone in Stone.All)
+                foreach (Offering offering in stone.Offerings)
+                {
+                    GameObject prefab = ObjectDB.instance.GetItemPrefab(offering.Item);
+                    if (prefab == null || !bag.AddItem(prefab, offering.Amount)) Check("offering " + offering.Item, false, "not an item, or no room");
+                }
+            GameObject altar = Object.Instantiate(ZNetScene.instance.GetPrefab(RuneAltar.PrefabName), Effects.OnGround(player.transform.position + player.transform.forward * 2.5f), Quaternion.identity);
+            yield return Wait(1f);
+            yield return Picture("altar_0_piece");
+            Safe("altar", () => altar.GetComponent<RuneAltarPiece>().Interact(player, false, false));
+            yield return Wait(0.8f);
+            Check("the altar's window opens", AltarPanel.IsOpen);
+            if (!AltarPanel.IsOpen) yield break;
+            yield return Picture("altar_1_unbound");
+            string bind = Texts.Get("ssov_altar_bind");
+            Safe("binding", () =>
+            {
+                foreach (Button button in Panel.GetComponentsInChildren<Button>())
+                {
+                    Text label = button.GetComponentInChildren<Text>();
+                    if (label != null && label.text == bind) button.onClick.Invoke();
+                }
+            });
+            yield return Wait(0.5f);
+            Check("every stone bound", StoneData.Bound(player).Count == Stone.All.Length, StoneData.Bound(player).Count.ToString());
+            Check("the offerings taken", bag.NrOfItems() == 0, bag.NrOfItems() + " left");
+            yield return Picture("altar_2_bound");
+            Check("the second slot waits for the boss", !StoneData.Slot2Open(player));
+            ZoneSystem.instance.SetGlobalKey("defeated_bonemass");
+            yield return Wait(4f);
+            Check("the second slot opens after the boss", StoneData.Slot2Open(player));
+            AltarPanel.Close();
+            yield return Wait(0.3f);
+            Safe("altar again", () => altar.GetComponent<RuneAltarPiece>().Interact(player, false, false));
+            yield return Wait(0.8f);
+            yield return Picture("altar_3_two_slots");
+            AltarPanel.Close();
+            Check("the window closes", !AltarPanel.IsOpen);
+            ZNetScene.instance.Destroy(altar);
+        }
+
+        // ---- what each stone gives, without it and with it ----
+
+        // OK: as the text says. "differs": it works, but by another amount (another mod counting too). FAIL: nothing, or the wrong way.
+        static void Gives(string what, float without, float with, float expected)
+        {
+            string detail = without.ToString("0.###") + " -> " + with.ToString("0.###") + " (expected " + expected.ToString("0.###") + ")";
+            if (Mathf.Abs(with - expected) <= Mathf.Max(0.02f * Mathf.Abs(expected), 0.001f)) { good++; Note("  ok    " + what + ": " + detail); }
+            else if (Mathf.Abs(with - without) > 0.001f && Mathf.Sign(with - without) == Mathf.Sign(expected - without)) { other++; Note("  differs " + what + ": " + detail); }
+            else { bad++; Note("  FAIL  " + what + ": " + detail); }
+        }
+
+        delegate float Measure();
+
+        static void Compare(string id, string what, Measure measure, System.Func<float, float> expected)
+        {
+            Safe(id + " " + what, () =>
+            {
+                Only("");
+                float without = measure();
+                Only(id);
+                Gives(id + ", " + what, without, measure(), expected(without));
+            });
+        }
+
+        static float RaiseOf(Skills.SkillType type)
+        {
+            Player player = Player.m_localPlayer;
+            Skills skills = player.GetSkills();
+            object skill = Traverse.Create(skills).Method("GetSkill", new[] { typeof(Skills.SkillType) }).GetValue(type);
+            Traverse t = Traverse.Create(skill);
+            t.Field("m_level").SetValue(30f);
+            t.Field("m_accumulator").SetValue(0f);
+            player.RaiseSkill(type, 1f);
+            return t.Field("m_accumulator").GetValue<float>() + (t.Field("m_level").GetValue<float>() - 30f) * 1000f;
+        }
+
+        static float Attack(Skills.SkillType type)
+        {
+            HitData hit = Blow(100f, type, Player.m_localPlayer, Vector3.zero);
+            Player.m_localPlayer.GetSEMan().ModifyAttack(type, ref hit);
+            return hit.GetTotalDamage();
+        }
+
+        static float Sneak()
+        {
+            HitData hit = Blow(100f, Skills.SkillType.Knives, Player.m_localPlayer, Vector3.zero);
+            hit.m_backstabBonus = 3f;
+            Player.m_localPlayer.GetSEMan().ModifyAttack(Skills.SkillType.Knives, ref hit);
+            return hit.m_backstabBonus;
+        }
+
+        static float Food(int which)
+        {
+            object[] args = { 0f, 0f, 0f };
+            AccessTools.Method(typeof(Player), "GetTotalFoodValue").Invoke(Player.m_localPlayer, args);
+            return (float)args[which];
+        }
+
+        static float Run()
+        {
+            Player player = Player.m_localPlayer;
+            Traverse running = Traverse.Create(player).Field("m_running");
+            bool before = running.GetValue<bool>();
+            running.SetValue(true);
+            float speed = 100f;
+            player.GetSEMan().ApplyStatusEffectSpeedMods(ref speed, Vector3.forward);
+            running.SetValue(before);
+            return speed;
+        }
+
+        static void Numbers()
+        {
+            Note("NUMBERS");
+            Player player = Player.m_localPlayer;
+            SEMan seman = player.GetSEMan();
+            Measure health = () => { float v = 1f; seman.ModifyHealthRegen(ref v); return v; };
+            Measure stamina = () => { float v = 1f; seman.ModifyStaminaRegen(ref v); return v; };
+            Measure swim = () => { float v = 100f; seman.ModifySwimStaminaUsage(100f, ref v, true); return v; };
+            Compare("Tyr", "swords' skill gain", () => RaiseOf(Skills.SkillType.Swords), v => v * 1.25f);
+            Compare("Tyr", "blocking's skill gain", () => RaiseOf(Skills.SkillType.Blocking), v => v * 1.25f);
+            Compare("Freyr", "woodcutting's skill gain", () => RaiseOf(Skills.SkillType.WoodCutting), v => v * 1.25f);
+            Compare("Freyr", "farming's skill gain", () => RaiseOf(Skills.SkillType.Farming), v => v * 1.25f);
+            Compare("Ullr", "bows' skill gain", () => RaiseOf(Skills.SkillType.Bows), v => v * 1.25f);
+            Compare("Odin", "elemental magic's skill gain", () => RaiseOf(Skills.SkillType.ElementalMagic), v => v * 1.25f);
+            Compare("Thor", "carry weight", player.GetMaxCarryWeight, v => v + 100f);
+            Compare("Eir", "health regen", health, v => v + 0.5f);
+            Compare("Idun", "stamina regen", stamina, v => v + 0.25f);
+            Compare("Njord", "swimming's stamina", swim, v => v - 50f);
+            Compare("Vidarr", "melee damage", () => Attack(Skills.SkillType.Swords), v => v * 1.2f);
+            Compare("Loki", "sneak attack", Sneak, v => v * 1.5f);
+            Compare("Loki", "max health", () => Food(0), v => v * 0.8f);
+            Compare("Frigg", "running speed", Run, v => v * 0.9f);
+            player.SetHealth(player.GetMaxHealth() * 0.2f);
+            Compare("Hel", "damage near death", () => Attack(Skills.SkillType.Swords), v => v * 1.4f);
+            player.SetHealth(player.GetMaxHealth());
+            Safe("Hel at full health", () => { Only(""); float w = Attack(Skills.SkillType.Swords); Only("Hel"); Check("Hel gives nothing at full health", Mathf.Approximately(Attack(Skills.SkillType.Swords), w)); });
+            Safe("Vidarr's bow", () => { Only(""); float w = Attack(Skills.SkillType.Bows); Only("Vidarr"); Check("Vidarr leaves bows alone", Mathf.Approximately(Attack(Skills.SkillType.Bows), w)); });
+            Safe("resistances", () =>
+            {
+                Only("");
+                Note("  without: fire " + player.GetDamageModifiers(null).m_fire + ", frost " + player.GetDamageModifiers(null).m_frost);
+                Only("Sigyn");
+                Check("Sigyn: resistant to fire", player.GetDamageModifiers(null).m_fire == HitData.DamageModifier.Resistant, player.GetDamageModifiers(null).m_fire.ToString());
+                Only("Skadi");
+                Check("Skadi: resistant to frost", player.GetDamageModifiers(null).m_frost == HitData.DamageModifier.Resistant, player.GetDamageModifiers(null).m_frost.ToString());
+            });
+            Only("");
+        }
+
+        static IEnumerator FoodAndRest()
+        {
+            Note("FOOD, REST, HEIMDALL");
+            Player player = Player.m_localPlayer;
+            Measure eaten = () =>
+            {
+                player.ClearFood();
+                player.EatFood(Item("CookedMeat"));
+                float before = player.GetFoods()[0].m_time;
+                System.Reflection.MethodInfo update = AccessTools.Method(typeof(Player), "UpdateFood");
+                for (int i = 0; i < 20; i++) update.Invoke(player, new object[] { 1f, false });
+                return before - player.GetFoods()[0].m_time;
+            };
+            Compare("Frigg", "food used in 20 s", eaten, v => v / 1.5f);
+            int rested = "Rested".GetStableHashCode();
+            Measure rest = () =>
+            {
+                player.GetSEMan().RemoveStatusEffect(rested, true);
+                StatusEffect effect = player.GetSEMan().AddStatusEffect(rested, true, 0, 0f, 0);
+                float left = effect != null ? effect.GetRemaningTime() : 0f;
+                player.GetSEMan().RemoveStatusEffect(rested, true);
+                return left;
+            };
+            Compare("Bragi", "Rested's length", rest, v => v * 1.5f);
+            player.ClearFood();
+
+            Only("Heimdall");
+            player.SetGhostMode(false);
+            Character hunter = Spawn("Greydwarf", 15f);
+            yield return Wait(1f);
+            Safe("greydwarf angry", () => hunter.Damage(Blow(1f, Skills.SkillType.Swords, player, hunter.transform.position)));
+            yield return Wait(5f);
+            Check("Heimdall shows a hunter on the map", Traverse.Create(typeof(Heimdall)).Field("pins").GetValue<IDictionary>().Count > 0);
+            yield return Picture("heimdall_minimap");
+            if (hunter != null) ZNetScene.instance.Destroy(hunter.gameObject);
+            player.SetGhostMode(true);
+            yield return Wait(1f);
+            Check("... and not once it's gone", Traverse.Create(typeof(Heimdall)).Field("pins").GetValue<IDictionary>().Count == 0);
+            Only("");
+        }
+
+        // ---- the second slot ----
+
+        static IEnumerator SecondSlotStage()
+        {
+            Note("SECOND SLOT");
+            Player player = Player.m_localPlayer;
+            Safe("second slot", () =>
+            {
+                Only("");
+                float carry = player.GetMaxCarryWeight(), raise = RaiseOf(Skills.SkillType.Swords);
+                string text;
+                SecondSlot.Put(player, Stone.Find("Tyr"), 1, out text);
+                SecondSlot.Put(player, Stone.Find("Thor"), 2, out text);
+                Check("Tyr and Thor together", StoneEffects.LocalHas("Tyr") && StoneEffects.LocalHas("Thor"));
+                Gives("Thor in the second slot, half", carry, player.GetMaxCarryWeight(), carry + 50f);
+                Gives("Tyr in the first, in full", raise, RaiseOf(Skills.SkillType.Swords), raise * 1.25f);
+                Check("two of a kind refused", !SecondSlot.Put(player, Stone.Find("Idun"), 1, out text), text);
+                SecondSlot.Put(player, Stone.Find("Thor"), 1, out text);
+                Check("the slots change places", StoneData.Active(player).Id == "Thor" && StoneData.Active2(player).Id == "Tyr");
+                Gives("Thor in the first, in full", carry, player.GetMaxCarryWeight(), carry + 100f);
+                SecondSlot.Put(player, Stone.Find("Sigyn"), 1, out text);
+                StoneData.SetActive(player, Stone.Find("Tyr"));
+                StoneData.SetActive2(player, Stone.Find("Sigyn"));
+                StoneEffects.Apply(player);
+                Check("Sigyn in the second slot: slightly resistant", player.GetDamageModifiers(null).m_fire == HitData.DamageModifier.SlightlyResistant, player.GetDamageModifiers(null).m_fire.ToString());
+            });
+            yield return Wait(1f);
+            yield return Picture("hud_two_stones");
+        }
+
+        // ---- the powers ----
+
+        static IEnumerator PowersStage()
+        {
+            Note("POWERS");
+            Player player = Player.m_localPlayer;
+            SEMan seman = player.GetSEMan();
+            Only("Freyja");
+            float plain = Attack(Skills.SkillType.Swords);
+            Safe("Freyja", () => Powers.CallDaily(player));
+            yield return Wait(0.6f);
+            yield return Picture("power_Freyja");
+            Check("Freyja's blessing on", seman.HaveStatusEffect(Powers.BlessingHash));
+            Gives("Freyja, damage", plain, Attack(Skills.SkillType.Swords), plain * 1.15f);
+            player.SetHealth(player.GetMaxHealth() * 0.3f);
+            float hurt = player.GetHealth();
+            Character prey = Spawn("Greyling", 5f);
+            yield return Wait(1f);
+            hurt = player.GetHealth();
+            Safe("Freyja's kill", () => prey.Damage(Blow(5000f, Skills.SkillType.Swords, player, prey.transform.position)));
+            yield return Wait(0.5f);
+            Check("Freyja: a kill heals", player.GetHealth() > hurt + player.GetMaxHealth() * 0.08f, hurt.ToString("F1") + " -> " + player.GetHealth().ToString("F1") + " of " + player.GetMaxHealth().ToString("F0"));
+            Check("Freyja spent for today", Powers.UsedToday(player, "Freyja"));
+
+            Only("Hermod");
+            float walk = Run();
+            Safe("Hermod", () => Powers.CallDaily(player));
+            yield return Wait(0.6f);
+            yield return Picture("power_Hermod");
+            Gives("Hermod, running speed", walk, Run(), walk + 10f);
+            Safe("Hermod's stamina", () =>
+            {
+                float drain = 10f;
+                seman.ModifyRunStaminaDrain(10f, ref drain, Vector3.forward, true);
+                Check("Hermod: running costs nothing", drain == 0f, drain.ToString());
+            });
+
+            Only("Mimir");
+            Vector3 far = player.transform.position + new Vector3(230f, 0f, 0f);
+            Traverse explored = Traverse.Create(Minimap.instance).Method("IsExplored", new[] { typeof(Vector3) });
+            bool known = explored.GetValue<bool>(far);
+            Safe("Mimir", () => Powers.CallDaily(player));
+            yield return Wait(0.6f);
+            yield return Picture("power_Mimir");
+            Check("Mimir opens the map 230 m away", explored.GetValue<bool>(far), "known before: " + known);
+
+            Only("Baldr");
+            player.SetHealth(player.GetMaxHealth());
+            player.SetGodMode(false);
+            Safe("Baldr", () => player.Damage(Blow(100000f, Skills.SkillType.None, null, player.transform.position)));
+            yield return Wait(0.3f);
+            yield return Picture("power_Baldr");
+            Check("Baldr turns a killing blow aside", !player.IsDead() && player.GetHealth() > 0f, player.GetHealth().ToString("F1") + " of " + player.GetMaxHealth().ToString("F0"));
+            Check("his ward is on", seman.HaveStatusEffect(Powers.BaldrWardHash));
+            float left = player.GetHealth();
+            Safe("Baldr's ward", () => player.Damage(Blow(100000f, Skills.SkillType.None, null, player.transform.position)));
+            yield return Wait(0.3f);
+            Check("nothing hurts under the ward", !player.IsDead() && player.GetHealth() >= left);
+            player.SetGodMode(true);
+            yield return Wait(4f);
+            player.SetHealth(player.GetMaxHealth());
+        }
+
+        // ---- the compendium and the map ----
+
+        static IEnumerator Pages()
+        {
+            Note("PAGES");
+            InventoryGui.instance.Show(null);
+            yield return Wait(1.5f);
+            InventoryGui.instance.OnOpenTexts();
+            yield return Wait(1.5f);
+            TextsDialog dialog = InventoryGui.instance.m_textsDialog;
+            string title = Texts.Get("ssov_page_title");
+            TextsDialog.TextInfo page = null;
+            List<TextsDialog.TextInfo> texts = Traverse.Create(dialog).Field("m_texts").GetValue<List<TextsDialog.TextInfo>>();
+            foreach (TextsDialog.TextInfo t in texts) if (t.m_topic == title) page = t;
+            Check("the stones' page is in the compendium", page != null, texts.Count + " pages");
+            if (page != null)
+            {
+                Safe("page", () => Traverse.Create(dialog).Method("OnSelectText", new[] { typeof(TextsDialog.TextInfo) }).GetValue(page));
+                yield return Wait(1.5f);
+                ScrollRect scroll = dialog.m_textArea != null ? dialog.m_textArea.GetComponentInParent<ScrollRect>() : null;
+                for (int i = 0; i <= 4; i++)
+                {
+                    if (scroll != null) scroll.verticalNormalizedPosition = 1f - i / 4f;
+                    yield return Wait(0.4f);
+                    yield return Picture("page_" + i);
+                    if (scroll == null) break;
+                }
+            }
+            InventoryGui.instance.Hide();
+            yield return Wait(1f);
+            Minimap.instance.SetMapMode(Minimap.MapMode.Large);
+            yield return Wait(1.5f);
+            Note("  stones on the map: " + Traverse.Create(typeof(MapPins)).Field("pins").GetValue<IDictionary>().Count);
+            yield return Picture("map");
+            Minimap.instance.SetMapMode(Minimap.MapMode.Small);
+            yield return Wait(0.5f);
+        }
+
+        // ---- dying with Hel ----
+
+        static IEnumerator Death()
+        {
+            Note("HEL'S MARK");
+            Player player = Player.m_localPlayer;
+            Only("Hel");
+            player.GetInventory().AddItem(ObjectDB.instance.GetItemPrefab("Wood"), 5);
+            Vector3 grave = player.transform.position;
+            player.SetGodMode(false);
+            Safe("death", () => player.Damage(Blow(100000f, Skills.SkillType.None, null, player.transform.position)));
+            yield return Wait(2f);
+            Check("dies with Hel's stone", player == null || player.IsDead());
+            float until = Time.realtimeSinceStartup + 90f;
+            while ((Player.m_localPlayer == null || Player.m_localPlayer.IsDead()) && Time.realtimeSinceStartup < until) yield return Wait(1f);
+            yield return Wait(8f);
+            player = Player.m_localPlayer;
+            if (player == null) { Check("comes back", false); yield break; }
+            Safely(true);
+            Check("Hel's mark after death", HelMark.IsMarked(player));
+            Check("Hel's stone still works", StoneEffects.LocalHas("Hel"));
+            yield return Picture("hel_marked");
+            float marked = Food(0);
+            player.TeleportTo(grave + Vector3.up, Quaternion.identity, true);
+            yield return Arrived();
+            TombStone mine = null;
+            foreach (TombStone t in Object.FindObjectsOfType<TombStone>())
+                if (Vector3.Distance(t.transform.position, player.transform.position) < 40f) mine = t;
+            Check("the grave is there", mine != null);
+            if (mine == null) yield break;
+            Safe("grave", () => mine.Interact(player, false, false));
+            yield return Wait(1.5f);
+            Check("the mark lifts at the grave", !HelMark.IsMarked(player));
+            Gives("the mark took max health", Food(0), marked, Food(0) * 0.75f);
+            yield return Picture("hel_lifted");
+        }
+#endif
+    }
+}
+#endif
