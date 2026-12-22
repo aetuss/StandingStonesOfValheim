@@ -244,7 +244,7 @@ namespace StandingStonesOfValheim
                 case "Skadi":
                     Leaning("SpearWolfFang", 0.4f, -1, 1.8f);
                     Lying("WolfPelt", -0.8f, 1f, -1, 120f, 0.9f);
-                    Lying("TrophyWolf", 0.2f, 1.1f, 1, 200f, 0.7f);
+                    Lying("BowHuntsman", 0.2f, 1.1f, 1, 70f, 1.5f); // (a wolf's head stood in the air there, its cut neck showing)
                     break;
                 case "Heimdall":
                     Leaning("ShieldSilver", -0.45f, -1, 1.1f);
@@ -492,6 +492,7 @@ namespace StandingStonesOfValheim
             Shrink(go, maxSize);
             Bounds b = LocalBounds(go);
             Move(go, b, new Vector3(x, 0.02f, side * (faceDepth + d))); // on the ground, not in it: thin things vanish in grass and ash
+            Drop(go);
             Plugin.Debug("  " + name + " lying, size " + b.size.ToString("F2"));
         }
         // A weapon or shield laid on the ground, a shield with its face up (the side away from the hand).
@@ -508,6 +509,7 @@ namespace StandingStonesOfValheim
             Shrink(go, maxSize);
             Bounds b = LocalBounds(go);
             Move(go, b, new Vector3(x, 0.01f, side * (faceDepth + d)));
+            Drop(go);
             Plugin.Debug("  " + name + " laid down, size " + b.size.ToString("F2"));
         }
 
@@ -640,6 +642,26 @@ namespace StandingStonesOfValheim
                 ParticleSystemRenderer drawn = shine.GetComponent<ParticleSystemRenderer>();
                 if (drawn != null) drawn.enabled = false;
             }
+        }
+
+        // A turned thing's box reaches lower than the thing itself, so put down by its box it hangs in the air (the wolf's
+        // head behind Skadi's stone): lowered by the difference, where its mesh can be read.
+        static void Drop(GameObject go)
+        {
+            float box = float.MaxValue, real = float.MaxValue;
+            foreach (MeshFilter filter in go.GetComponentsInChildren<MeshFilter>(true))
+            {
+                Mesh mesh = filter.sharedMesh;
+                if (mesh == null || !ActiveBelow(filter.transform, go.transform)) continue;
+                if (!mesh.isReadable) { Plugin.Debug("  " + go.name + "'s mesh can't be read; it stays on its box"); return; }
+                Bounds mb = mesh.bounds;
+                for (int i = 0; i < 8; i++)
+                    box = Mathf.Min(box, root.transform.InverseTransformPoint(filter.transform.TransformPoint(mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1)))).y);
+                foreach (Vector3 v in mesh.vertices) real = Mathf.Min(real, root.transform.InverseTransformPoint(filter.transform.TransformPoint(v)).y);
+            }
+            if (real == float.MaxValue || real <= box) return;
+            go.transform.localPosition += Vector3.up * (box - real);
+            Plugin.Debug("  " + go.name + " lowered " + (real - box).ToString("F2") + " m onto the ground");
         }
 
         // Puts the bottom centre of b at pos.

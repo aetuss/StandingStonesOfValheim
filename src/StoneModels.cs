@@ -19,6 +19,10 @@ namespace StandingStonesOfValheim
                     height = 2.30f;
                     size = 0.80f;
                     break;
+                case "Hel": case "Mimir": case "Skadi": case "Heimdall":   // tall and pointed, the rune in a pointed oval
+                    height = 3.19f;
+                    size = 0.92f;
+                    break;
                 default:                                              // Tyr, Bragi, Frigg, Njord: the rounded head
                     height = 3.02f;
                     size = 0.95f;
@@ -134,6 +138,9 @@ namespace StandingStonesOfValheim
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
             // The rock's own moss off: it lay in blocky green patches over the carving (the stone has its moss painted on).
             if (m.HasProperty("_MossAlpha")) m.SetFloat("_MossAlpha", 0f);
+            // Nor its snow: it settled in small lumps on the carving's every edge (the mountains' stones have theirs painted on).
+            if (m.HasProperty("_AddSnow")) m.SetFloat("_AddSnow", 0f);
+            m.DisableKeyword("_ADDSNOW_ON");
             m.EnableKeyword("_NORMALMAP");
         }
 
@@ -143,7 +150,7 @@ namespace StandingStonesOfValheim
 
         static Material rock;
 
-        // The game's own rock material (rain wets it, snow lies on it); without it, the
+        // The game's own rock material (rain wets it); without it, the
         // Standard shader. (Shader.Find doesn't find that in the game: it's among the game's loaded things.)
         static Material Base()
         {

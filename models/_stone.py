@@ -21,6 +21,11 @@ SIDE_W = 200           # each side strip's width in the atlas
 FOOT = 0.5             # how far it goes on under the ground
 
 
+def to_(p, box, rows):
+    k = rows / (box[3] - box[1])
+    return (p[0] - box[0]) * k, (p[1] - box[1]) * k
+
+
 class Stone:
     """name, picture; face / side: (left, top, right, bottom) of the front and the side view in the picture, right
     at the stone's outline; panel: the lowered field's corners; ground: points on the lowered ground (one in each
@@ -28,15 +33,19 @@ class Stone:
 
     rows = ROWS
     rim = 0.05       # how much the outer edge is worn down
+    middle = ()
     frame = 7        # how near the lowered field's edge a thin mark is the frame's own drawn line (pixels)
 
     def __init__(self, name, picture, face, side, panel, ground, rune=None, side_picture=None, height=3.8,
-                 lowered=0.05, raised=0.055, thick=(0.70, 0.46), seed=1, speck=5.0, strips=2, side_w=SIDE_W, corner=2.6):
+                 lowered=0.05, raised=0.055, thick=(0.70, 0.46), seed=1, speck=5.0, strips=2, side_w=SIDE_W, corner=2.6, middle=(), pale_side=False):
         # speck: marks thinner than twice this (pixels) aren't figures. strips, side_w: the side's paint, once for
         # each side or one for both, and its width in the atlas (a broad face leaves less room).
         self.name, self.height, self.thick = name, height, thick
         # corner: how far the outline may stray from the drawn one (pixels; more for one that's ragged with moss).
+        # middle: points on what stands half way, behind the figures (mountains). pale_side: the side view is another
+        # stone's: only its light and dark is taken, in this stone's own colour.
         self.speck, self.strips, self.side_w, self.corner = speck, strips, side_w, corner
+        self.middle = [to_(p, face, self.rows) for p in middle]
         self.rand = random.Random(seed)
         pic = im.load(picture)
         x0, y0, x1, y1 = face
@@ -54,6 +63,10 @@ class Stone:
         sp = pic if side_picture is None else im.load(side_picture)
         x0, y0, x1, y1 = side
         self.side = self._side_paint(sp, side)
+        if pale_side:
+            g = im.grey(self.side)
+            own = self.paint[int(0.88 * self.rows):int(0.97 * self.rows), int(0.3 * self.W):int(0.7 * self.W)].mean((0, 1))
+            self.side = np.clip(own[None, None] * (g / g.mean())[:, :, None], 0, 1).astype(np.float32)
 
     def _side_paint(self, pic, box):
         """The side view's broad middle, each row stretched to the strip's width: without its drawn outline and the
@@ -161,6 +174,16 @@ class Stone:
         for x, y in ground:
             seeds[int(y) - 4:int(y) + 5, int(x) - 4:int(x) + 5] = True
         low = im.flood(inside & ~line, seeds)
+        half = np.zeros((H, W), bool)
+        if len(self.middle):
+            seeds[:] = False
+            for x, y in self.middle:
+                seeds[int(y) - 4:int(y) + 5, int(x) - 4:int(x) + 5] = True
+            half = im.flood(inside & ~line & ~low, seeds)
+            near = im.grow(half, 3) & inside & ~low           # (its own thin lines with it)
+            half |= near & ~im.grow(im.shrink(inside & ~low & ~half, self.speck), self.speck + 1)
+        fall = low.copy()
+        low = low | half
         # small things left standing in the lowered ground (a crack's line, a speck) aren't figures
         figure = im.grow(im.shrink(inside & ~low, self.speck), self.speck) & inside & ~low
         # the panel's own frame: what touches its edge and is only its line
@@ -172,6 +195,9 @@ class Stone:
         px = 1.0 / self.ppm
         h = np.zeros((H, W), np.float32)
         h[low] = -lowered
+        if len(self.middle):
+            half = im.blur((half & ~fall).astype(np.float32), 2)
+            h = np.where(low, -lowered * (1 - 0.5 * np.clip(half * 1.6 - 0.3, 0, 1)), h).astype(np.float32)
         d = im.distance(figure) * px
         h = np.where(figure, -lowered + raised * (1 - np.exp(-d / 0.022)) + 0.012 * (1 - np.exp(-d / 0.09)), h)
         h = im.blur(h, 1)
@@ -189,6 +215,10 @@ class Stone:
         # how far each point is from a step in the relief: under 0 on the lowered ground, over 0 on what stands up
         up = self.mask & ~low
         self.step = np.where(up, im.distance(up | ~self.mask), -im.distance(low))
+        self.steps = [self.step]
+        if len(self.middle):
+            back = low & (half < 0.5)
+            self.steps.append(np.where(back, -im.distance(back), np.where(low, im.distance(~back), 1e3)))
 
     # ---- the slab ----
 
@@ -251,9 +281,10 @@ class Stone:
                 return
             taken[r0, c0] = True
             pts.append(mathutils.Vector((c, r)))
-        for level, room in ((-1.0, 4), (3.0, 4), (9.0, 7)):
-            for r, c in np.argwhere((np.abs(self.step - level) < 0.75) & inner):
-                put(r, c, room)
+        for step in self.steps:
+            for level, room in ((-1.0, 4), (3.0, 4), (9.0, 7)):
+                for r, c in np.argwhere((np.abs(step - level) < 0.75) & inner):
+                    put(r, c, room)
         for r in range(fine, self.rows - 2, fine):
             for c in range(fine // 2 if (r // fine) % 2 else fine, self.W, fine):
                 if inner[r, c] and (r // fine) % (coarse // fine) == 0 and (c // fine) % (coarse // fine) == 0:

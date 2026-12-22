@@ -546,6 +546,8 @@ namespace StandingStonesOfValheim
                 yield return Shoot(cam, ground, -f * 6.5f + Vector3.up * 1.8f, 1.7f, id + "_04_day_back");
                 yield return Shoot(cam, ground, f * 2.4f + Vector3.up * 1.7f, 1.5f, id + "_05_day_close");
                 yield return Shoot(cam, ground, f * 2.2f + r * 0.3f + Vector3.up * 2.2f, 3f, id + "_06_day_rune");
+                yield return Shoot(cam, ground, -f * 3.2f + r * 1.2f + Vector3.up * 1.6f, 0.2f, id + "_06_things_back");
+                yield return Shoot(cam, ground, f * 3.6f + r * 1.2f + Vector3.up * 1.7f, 0.2f, id + "_06_things_front");
                 yield return Shoot(cam, ground, f * 25f + Vector3.up * 5f, 1.7f, id + "_07_day_25m");
                 yield return Shoot(cam, ground, f * 60f + Vector3.up * 12f, 1.7f, id + "_08_day_60m");
                 foreach (KeyValuePair<string, Material> trial in id == ids[0] ? StoneModels.Trials(body.sharedMaterial) : new List<KeyValuePair<string, Material>>())
