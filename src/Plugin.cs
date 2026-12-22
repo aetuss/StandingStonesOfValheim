@@ -36,41 +36,47 @@ namespace StandingStonesOfValheim
         internal static BepInEx.Logging.ManualLogSource Log;
         internal static Plugin Instance;
 
+        // At the end of every setting's description: whose it is, and when a change counts.
+        internal const string ServerNow = " [Server: set by the host or a server admin, the same for everyone. Counts at once.]";
+        const string ServerPlacing = " [Server: set by the host or a server admin. Counts for the next world made and the next time missing stones are added; stones already placed stay.]";
+        const string ServerLoad = " [Server: set by the host or a server admin. Counts the next time a world is loaded.]";
+        const string Yours = " [Yours: each player sets their own. Counts at once.]";
+
         void Awake()
         {
             Log = Logger;
             Instance = this;
 
             CopiesPerStone = Config.Bind("1 - World generation", "CopiesPerStone", 3,
-                new ConfigDescription("How many of each god's stone a world has. The game tries this many when a world is made; in an older world the missing ones are added once (see PlaceInExistingWorlds). A copy that finds no good spot is left out.",
+                new ConfigDescription("How many of each god's stone a world has. The game tries this many when a world is made; in an older world the missing ones are added once (see PlaceInExistingWorlds). A copy that finds no good spot is left out." + ServerPlacing,
                     new AcceptableValueRange<int>(1, 10), Admin()));
             StoneSpacing = Config.Bind("1 - World generation", "StoneSpacing", 400f,
-                new ConfigDescription("The least distance in metres between any two standing stones.",
+                new ConfigDescription("The least distance in metres between any two standing stones." + ServerPlacing,
                     new AcceptableValueRange<float>(100f, 3000f), Admin()));
             PlaceInExistingWorlds = Config.Bind("1 - World generation", "PlaceInExistingWorlds", true,
-                new ConfigDescription("In a world made before this mod (or missing some stones), the server adds the missing stones once, after the world loads: one of each god's in land already explored (on open, fairly flat ground away from players' buildings and the game's own places), the rest in land nobody has been to yet. Then the world is marked, so it doesn't happen again. ssov_placestones (devcommands) runs it again by hand.",
+                new ConfigDescription("In a world made before this mod (or missing some stones), the server adds the missing stones once, after the world loads: one of each god's in land already explored (on open, fairly flat ground away from players' buildings and the game's own places), the rest in land nobody has been to yet. Then the world is marked, so it doesn't happen again. ssov_placestones (devcommands) runs it again by hand." + ServerLoad,
                     null, Admin()));
             TrialsOn = Config.Bind("3 - Trials and second slot", "Trials", true,
-                new ConfigDescription("A stone sleeps until you pass its god's trial (given the first time you touch it); only then can you choose it or bind it to the rune altar. Stones found before the trials came are awake. false: every found stone is awake.",
+                new ConfigDescription("A stone sleeps until you pass its god's trial (given the first time you touch it); only then can you choose it or bind it to the rune altar. Stones found before the trials came are awake. false: every found stone is awake." + ServerNow,
                     null, Admin()));
             SecondSlotOn = Config.Bind("3 - Trials and second slot", "SecondSlot", true,
-                new ConfigDescription("A second slot for a second stone (of another kind), opened by binding stones and beating a boss (below).", null, Admin()));
+                new ConfigDescription("A second slot for a second stone (of another kind), opened by binding stones and beating a boss (below)." + ServerNow, null, Admin()));
             SecondSlotBound = Config.Bind("3 - Trials and second slot", "SecondSlotBoundStones", 10,
-                new ConfigDescription("How many stones must be bound to the rune altar to open the second slot.", new AcceptableValueRange<int>(0, 20), Admin()));
+                new ConfigDescription("How many stones must be bound to the rune altar to open the second slot. A character who has opened it keeps it." + ServerNow, new AcceptableValueRange<int>(0, 20), Admin()));
             SecondSlotBoss = Config.Bind("3 - Trials and second slot", "SecondSlotBossKey", "defeated_bonemass",
-                new ConfigDescription("The world key of the boss that must be beaten to open the second slot (defeated_eikthyr, defeated_gdking, defeated_bonemass, defeated_dragon, defeated_goblinking, defeated_queen, defeated_fader). Empty: no boss needed.",
+                new ConfigDescription("The world key of the boss that must be beaten to open the second slot (defeated_eikthyr, defeated_gdking, defeated_bonemass, defeated_dragon, defeated_goblinking, defeated_queen, defeated_fader). Empty: no boss needed." + ServerNow,
                     null, Admin()));
             SecondSlotStrength = Config.Bind("3 - Trials and second slot", "SecondSlotStrength", 50f,
-                new ConfigDescription("How much of its benefits (percent) the stone in the second slot gives. Its cost is always in full.",
+                new ConfigDescription("How much of its benefits (percent) the stone in the second slot gives. Its cost is always in full." + ServerNow,
                     new AcceptableValueRange<float>(0f, 100f), Admin()));
             MapPinsOn = Config.Bind("4 - Map", "StonesOnMap", true,
-                "A standing stone you've come near shows on your map with a white rune (like the game's traders), and stays there.");
+                "A standing stone you've come near shows on your map with a white rune (like the game's traders), and stays there. false: no stone shows; the ones seen come back when it's on again." + Yours);
             MapPinDistance = Config.Bind("4 - Map", "StonesOnMapDistance", 50f,
-                new ConfigDescription("How near (metres) you must come to a stone for it to show on your map.", new AcceptableValueRange<float>(10f, 100f)));
+                new ConfigDescription("How near (metres) you must come to a stone for it to show on your map." + Yours, new AcceptableValueRange<float>(10f, 100f)));
             DailyKey = Config.Bind("2 - Keys", "DailyPowerKey", new KeyboardShortcut(KeyCode.H),
-                "The key that calls your power stone's daily power (Freyja's, Mimir's or Hermod's). Ignored while Alt is held, so Alt+H stays free for other mods.");
+                "The key that calls your power stone's daily power (Freyja's, Mimir's or Hermod's). Ignored while Alt is held, so Alt+H stays free for other mods." + Yours);
             DebugLog = Config.Bind("9 - Debug", "DebugLog", false,
-                "Writes how the stones were built and where they are to the BepInEx log. Useful when reporting a problem.");
+                "Writes how the stones were built and where they are to the BepInEx log. Useful when reporting a problem. Set it before starting the game to have how the stones were built too." + Yours);
             Stone.BindConfig(Config);
 
             Texts.LoadOwn();

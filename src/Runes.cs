@@ -61,6 +61,12 @@ namespace StandingStonesOfValheim
             return best;
         }
 
+        // A dedicated server has no screen: the pictures still exist there (the game and Jotunn want an icon on
+        // every piece and effect), but tiny, so nothing is painted for no one.
+        internal static bool CanDraw { get { return SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null; } }
+
+        static int Size(int size) { return CanDraw ? size : 2; }
+
         static readonly Dictionary<string, Sprite> icons = new Dictionary<string, Sprite>();
 
         // The HUD icon: the rune glowing on a rounded grey stone.
@@ -73,7 +79,7 @@ namespace StandingStonesOfValheim
         {
             Sprite sprite;
             if (icons.TryGetValue(key, out sprite)) return sprite;
-            const int size = 64;
+            int size = Size(64);
             Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
             Vector2[][] strokes = Strokes(rune);
             Color[] pixels = new Color[size * size];
@@ -111,7 +117,7 @@ namespace StandingStonesOfValheim
             string key = "Map_" + stone.Id;
             Sprite sprite;
             if (icons.TryGetValue(key, out sprite)) return sprite;
-            const int size = 64;
+            int size = Size(64);
             Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
             Vector2[][] strokes = Strokes(stone.Rune);
             Color[] pixels = new Color[size * size];
@@ -145,7 +151,7 @@ namespace StandingStonesOfValheim
         internal static Sprite Dot()
         {
             if (dot != null) return dot;
-            const int size = 32;
+            int size = Size(32);
             Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
             Color[] pixels = new Color[size * size];
             for (int y = 0; y < size; y++)
@@ -166,7 +172,7 @@ namespace StandingStonesOfValheim
         // The rune alone, glowing on a clear background, to put on the pillar.
         internal static Sprite Carving(Stone stone)
         {
-            const int size = 128;
+            int size = Size(128);
             Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
             Vector2[][] strokes = Strokes(stone.Rune);
             Color glow = stone.Glow;

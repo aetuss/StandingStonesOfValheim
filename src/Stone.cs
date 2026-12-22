@@ -168,7 +168,7 @@ namespace StandingStonesOfValheim
             foreach (Stone stone in All)
                 foreach (StoneValue value in stone.Values)
                     value.Entry = config.Bind("Stone - " + stone.Id, value.Name, value.Default,
-                        new ConfigDescription(value.Description, new AcceptableValueRange<float>(0f, value.Max), Plugin.Admin()));
+                        new ConfigDescription(value.Description + Plugin.ServerNow, new AcceptableValueRange<float>(0f, value.Max), Plugin.Admin()));
         }
 
         static StoneValue Gain()

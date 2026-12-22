@@ -3,8 +3,11 @@
 # The old compiler can't handle long paths, so it compiles from a short temp folder.
 param(
     [string]$Managed = "C:\Program Files (x86)\Steam\steamapps\common\Valheim\valheim_Data\Managed",
-    [string]$BepInExCore = "C:\Valheim Mod\valheim\profiles\mod 1\BepInEx\core",
-    [string]$Jotunn = "C:\Valheim Mod\valheim\profiles\mod 1\BepInEx\plugins\ValheimModding-Jotunn\Jotunn.dll"
+    [string]$BepInExCore = "C:\Valheim Mod\valheim\profiles\mod deneme\BepInEx\core",
+    [string]$Jotunn = "C:\Valheim Mod\valheim\profiles\mod deneme\BepInEx\plugins\ValheimModding-Jotunn\Jotunn.dll",
+    # A development build: with ssov_fx and the automatic test (SSOV_DEV). Never upload one; its zip is named -dev
+    # and its dll goes to bin\dev, so the release dll and zip stay as they were.
+    [switch]$Dev
 )
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
@@ -77,11 +80,13 @@ $refs = @(
 # The translations go into the dll too (Texts.LoadOwn), so the texts are there however the mod is installed.
 $resources = Get-ChildItem $langRoot -Directory | ForEach-Object { "/resource:" + (Join-Path $_.FullName "StandingStonesOfValheim.json") + ",SSoV.Translations." + $_.Name + ".json" }
 
+$defines = @()
+if ($Dev) { $defines += "/define:SSOV_DEV" }
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /nostdlib /noconfig /target:library /optimize+ `
-    /codepage:65001 $refs $resources /out:"$tmp\StandingStonesOfValheim.dll" "$tmp\*.cs"
+    /codepage:65001 $refs $resources $defines /out:"$tmp\StandingStonesOfValheim.dll" "$tmp\*.cs"
 if ($LASTEXITCODE -ne 0) { throw "Build failed" }
 
-$out = Join-Path $root "bin"
+$out = Join-Path $root $(if ($Dev) { "bin\dev" } else { "bin" })
 New-Item -ItemType Directory -Force $out | Out-Null
 Copy-Item "$tmp\StandingStonesOfValheim.dll" $out -Force
 Write-Output "Built: $out\StandingStonesOfValheim.dll"
@@ -90,13 +95,16 @@ Write-Output "Built: $out\StandingStonesOfValheim.dll"
 # Zipped by hand: Compress-Archive in Windows PowerShell writes backslashes into the paths of files in
 # folders (Translations\English\...), which other tools don't read as folders.
 $version = (Get-Content (Join-Path $root "package\manifest.json") -Raw | ConvertFrom-Json).version_number
+# The dll's own version must be the manifest's.
+$pluginVersion = [regex]::Match((Get-Content (Join-Path $root "src\Plugin.cs") -Raw), 'const string Version = "([^"]+)"').Groups[1].Value
+if ($pluginVersion -ne $version) { throw "Plugin.Version is $pluginVersion but manifest.json says $version" }
 $stage = Join-Path $tmp "package"
 New-Item -ItemType Directory -Force $stage | Out-Null
 Copy-Item (Join-Path $root "package\*") $stage -Recurse -Force
 Copy-Item "$out\StandingStonesOfValheim.dll" $stage -Force
 $dist = Join-Path $root "dist"
 New-Item -ItemType Directory -Force $dist | Out-Null
-$zip = Join-Path $dist "StandingStonesOfValheim-$version.zip"
+$zip = Join-Path $dist ("StandingStonesOfValheim-$version" + $(if ($Dev) { "-dev" } else { "" }) + ".zip")
 if (Test-Path $zip) { Remove-Item $zip -Force }
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $archive = [IO.Compression.ZipFile]::Open($zip, [IO.Compression.ZipArchiveMode]::Create)

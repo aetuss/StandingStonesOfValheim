@@ -331,7 +331,8 @@ namespace StandingStonesOfValheim
         static bool Steering(Ship ship)
         {
             Player player = Player.m_localPlayer;
-            return player != null && ship.IsOwner() && StoneEffects.LocalHas("Njord") && player.GetControlledShip() == ship;
+            // (Asked for every ship on every physics step: the ship they steer first, which rules out nearly all.)
+            return player != null && player.GetControlledShip() == ship && ship.IsOwner() && StoneEffects.LocalHas("Njord");
         }
 
         [HarmonyPatch(typeof(Ship), "GetSailForce")]

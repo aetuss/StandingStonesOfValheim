@@ -397,7 +397,7 @@ namespace StandingStonesOfValheim
         {
             static void Prefix(Character __instance, out float __state)
             {
-                __state = __instance.GetHealth();
+                __state = __instance == Player.m_localPlayer ? __instance.GetHealth() : 0f;
             }
 
             static void Postfix(Character __instance, float __state)

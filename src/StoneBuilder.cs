@@ -89,6 +89,7 @@ namespace StandingStonesOfValheim
         // The vegvisir's glow (its emissive runes, lights and particles) in the colour of the stone's kind.
         internal static void Tint(GameObject go, Color glow)
         {
+            if (!Runes.CanDraw) return; // a server without a screen
             foreach (Renderer renderer in go.GetComponentsInChildren<Renderer>(true))
             {
                 if (renderer is ParticleSystemRenderer) continue;
