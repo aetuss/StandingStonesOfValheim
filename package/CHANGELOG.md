@@ -10,7 +10,6 @@
 - Each god has its own effect and sound when you choose its stone or use its power.
 - The rune altar shows each stone's kind.
 - Works with Path of Valheiman.
-- Performance has been improved.
 - Eir's faster regeneration now adds up with Rested the way the game's own bonuses do.
 - Fixed: kills by your summons, and enemies finished by burning or poison, didn't count as yours for Freyja's blessing.
 - Fixed: the rune altar broke when built on a wooden floor.
