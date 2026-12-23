@@ -179,6 +179,11 @@ namespace StandingStonesOfValheim
             else if (what == "death") { StoneData.AddFound(Player.m_localPlayer, "Hel"); StoneData.AddAwake(Player.m_localPlayer, "Hel"); yield return Death(); }
             else if (what.StartsWith("look ")) yield return Looks(what.Substring(5).Split(' '));
             else if (what == "english") yield return English();
+            else if (what == "pages")
+            {
+                foreach (Stone stone in Stone.All) { StoneData.AddFound(Player.m_localPlayer, stone.Id); if (stone.Kind != StoneKind.Cost) StoneData.AddAwake(Player.m_localPlayer, stone.Id); }
+                yield return Pages();
+            }
             else if (what.StartsWith("things ")) yield return Things(what.Substring(7).Split(' '));
             else yield return All(what == "full");
 #endif
@@ -1511,12 +1516,25 @@ namespace StandingStonesOfValheim
                 foreach (TMPro.TMP_Text label in Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None)) if (label.isActiveAndEnabled && label.text != null && label.text.Contains(title)) listed = true;
                 Check("RuneheimUI's compendium lists the stones' page", listed);
                 bool pressed = Press(title);
-                if (!pressed) Safe("choosing it there", () => AccessTools.Method(rune.Instance.GetType().Assembly.GetType("RuneheimUI.CompendiumWindow"), "Select", new[] { typeof(string) }).Invoke(null, new object[] { title }));
+                // (its rows aren't the game's buttons: clicked as the mouse would)
+                if (!pressed)
+                    foreach (TMPro.TMP_Text label in Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None))
+                    {
+                        if (!label.isActiveAndEnabled || label.text == null || !label.text.Contains(title)) continue;
+                        UnityEngine.EventSystems.PointerEventData click = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                        click.button = UnityEngine.EventSystems.PointerEventData.InputButton.Left;
+                        click.position = RectTransformUtility.WorldToScreenPoint(null, label.transform.position);
+                        GameObject on = label.gameObject;
+                        UnityEngine.EventSystems.ExecuteEvents.ExecuteHierarchy(on, click, UnityEngine.EventSystems.ExecuteEvents.pointerDownHandler);
+                        UnityEngine.EventSystems.ExecuteEvents.ExecuteHierarchy(on, click, UnityEngine.EventSystems.ExecuteEvents.pointerUpHandler);
+                        GameObject took = UnityEngine.EventSystems.ExecuteEvents.ExecuteHierarchy(on, click, UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
+                        Note("  clicked " + label.text + ", taken by " + (took != null ? took.name : "nothing"));
+                    }
                 yield return Wait(1.5f);
                 string shown = "";
                 foreach (TMPro.TMP_Text label in Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None))
                     if (label.isActiveAndEnabled && label.text != null && label.text.Contains(Stone.Find("Tyr").EffectText(false))) shown = label.text;
-                Check("the page opens and reads there", shown.Length > 0, (pressed ? "by its row" : "by its name") + ", " + shown.Length + " letters");
+                Check("the page opens and reads there", shown.Length > 0, (pressed ? "by its button" : "by a click") + ", " + shown.Length + " letters");
                 yield return Picture("page_runeheim");
             }
             if (page != null)
