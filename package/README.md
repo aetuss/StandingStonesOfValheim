@@ -7,7 +7,7 @@ Twenty carved stones of the Norse gods stand hidden in the wilds. Find one, pass
 | ![Tyr's carved stone in the grass of the Meadows](https://raw.githubusercontent.com/aetuss/StandingStonesOfValheim/main/docs/screenshots/tyr-stone.jpg) | ![Heimdall's stone in the snow at night, a torch burning on each side](https://raw.githubusercontent.com/aetuss/StandingStonesOfValheim/main/docs/screenshots/heimdall-stone.jpg) |
 |---|---|
 | *Tyr's stone in the Meadows* | *Heimdall's watch fires in the Mountains* |
-| ![A rune altar in a wooden room, both of its bowls filled](https://raw.githubusercontent.com/aetuss/StandingStonesOfValheim/main/docs/screenshots/rune-altar.jpg) | ![Thor's stone in the golden grass of the Plains, his hammer before it](https://raw.githubusercontent.com/aetuss/StandingStonesOfValheim/main/docs/screenshots/thor-stone.jpg) |
+| ![A rune altar in a wooden room, both of its bowls filled](https://raw.githubusercontent.com/aetuss/StandingStonesOfValheim/main/docs/screenshots/rune-altar.jpg) | ![Lightning strikes before Thor's stone in the Plains at sunset](https://raw.githubusercontent.com/aetuss/StandingStonesOfValheim/main/docs/screenshots/thor-stone.jpg) |
 | *The rune altar, for your home* | *Thor's stone and hammer in the Plains* |
 
 ## At a glance

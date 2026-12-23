@@ -789,12 +789,14 @@ namespace StandingStonesOfValheim
             Player player = Player.m_localPlayer;
             Camera cam = Utils.GetMainCamera();
             Vector3 home = player.transform.position;
+            bool dusk = false;
             foreach (string id in ids)
             {
+                if (id == "dusk") { dusk = true; continue; } // (the stones after it in the half-dark)
                 if (id == "windows") { yield return Windows(); continue; }
                 if (id == "altar") { player.TeleportTo(home, Quaternion.identity, true); yield return Arrived(); yield return Room(cam); continue; }
                 List<ZoneSystem.LocationInstance> places = Commands.Instances(Stone.Find(id));
-                for (int n = 0; n < places.Count; n++)
+                for (int n = 0; n < places.Count && (!dusk || n < 2); n++)
                 {
                     Vector3 at = places[n].m_position;
                     player.TeleportTo(at + new Vector3(7f, 1f, 7f), Quaternion.identity, true);
@@ -808,7 +810,7 @@ namespace StandingStonesOfValheim
                     GameCamera.instance.enabled = false;
                     Hud.instance.gameObject.SetActive(false);
                     MessageHud.instance.gameObject.SetActive(false);
-                    float[] hours = id == "Heimdall" ? new[] { 0.99f, 0.8f } : id == "Loki" ? new[] { 0.5f, 0.35f } : new[] { 0.36f, 0.66f };
+                    float[] hours = dusk ? new[] { 0.735f, 0.77f, 0.235f } : id == "Heimdall" ? new[] { 0.99f, 0.8f } : id == "Loki" ? new[] { 0.5f, 0.35f } : new[] { 0.36f, 0.66f };
                     foreach (float hour in hours)
                     {
                         Weather("Clear", hour);
@@ -824,7 +826,6 @@ namespace StandingStonesOfValheim
                             string name = id + "_" + n + "_" + Mathf.RoundToInt(hour * 100f) + (side < 0 ? "L" : "R");
                             yield return Picture(name);
                             if (id != "Thor") continue;
-                            player.transform.position = Effects.OnGround(ground - f * 3f) + Vector3.up * 0.2f; // (behind the stone, out of sight)
                             StoneData.SetActive(player, null);
                             StoneData.AddFound(player, id);
                             StoneData.AddAwake(player, id);
