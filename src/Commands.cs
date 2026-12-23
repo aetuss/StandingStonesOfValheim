@@ -212,7 +212,7 @@ namespace StandingStonesOfValheim
         // What this game last asked the server (only that command's answer is taken, and only from the server).
         static string pending;
 
-        static long ServerPeer()
+        internal static long ServerPeer()
         {
             return (long)serverPeerId.Invoke(ZRoutedRpc.instance, null);
         }

@@ -15,7 +15,9 @@ namespace StandingStonesOfValheim
     // A spot in explored land must be fairly flat, in the stone's land, not near water or lava, away from
     // the game's own locations and from anything players built, and clear of big rocks. Trees, bushes and
     // rocks right in the stone ring go; nothing a player built is ever touched, and the ground isn't dug.
-    // When it's done a world key is set, so it doesn't run again.
+    // When it's done a world key is set, so it doesn't run again - unless a god has no stone left: saved once
+    // without the mod (or with an older one), the game forgets the places it doesn't know. Then the stones already built are put back on
+    // the game's list where they stand, and the others get new places.
     static class ExistingWorlds
     {
         // v2 (1.2.0): four more gods; a world that had its pass gets another for their stones (it only adds
@@ -74,7 +76,7 @@ namespace StandingStonesOfValheim
             if (readySince < 0f) readySince = Time.time;
             if (Time.time - readySince < 10f || running) return; // let the world settle first (and a pass started by hand finish)
             started = true;
-            if (zones.GetGlobalKey(DoneKey))
+            if (zones.GetGlobalKey(DoneKey) && !Lost(zones))
             {
                 Plugin.Debug("Stones in existing worlds: this world already had its pass.");
                 return;
@@ -173,6 +175,54 @@ namespace StandingStonesOfValheim
                 }
         }
 
+        // A god the world had no spot for at all is noted, so the pass isn't run for it again at every start.
+        const string NoSpotKey = "standingstones_nospot_";
+
+        // The world had its pass, and now the game knows of no stone of some god.
+        static bool Lost(ZoneSystem zones)
+        {
+            if (Plugin.CopiesPerStone.Value <= 0) return false;
+            HashSet<string> there = new HashSet<string>();
+            foreach (ZoneSystem.LocationInstance instance in zones.GetLocationList())
+            {
+                Stone stone = instance.m_location != null ? Stone.ByLocation(instance.m_location.m_prefabName) : null;
+                if (stone != null) there.Add(stone.Id);
+            }
+            foreach (Stone stone in Stone.All)
+            {
+                if (there.Contains(stone.Id) || zones.GetGlobalKey(NoSpotKey + stone.Id.ToLowerInvariant())) continue;
+                Plugin.Log.LogInfo("Stones in existing worlds: this world was saved without the mod or with an older version, and the places of some stones are gone; putting them back.");
+                return true;
+            }
+            return false;
+        }
+
+        // Stones that were built stay in the world as the game's location proxies: any the game's list doesn't have
+        // goes back on it, so it isn't replaced by another one elsewhere.
+        static void Relist(ZoneSystem zones)
+        {
+            IDictionary all = objectsByID.GetValue(ZDOMan.instance) as IDictionary;
+            if (all == null) return;
+            Dictionary<int, ZoneSystem.ZoneLocation> ours = new Dictionary<int, ZoneSystem.ZoneLocation>();
+            foreach (ZoneSystem.ZoneLocation l in zones.m_locations)
+                if (l != null && l.m_prefabName != null && Stone.ByLocation(l.m_prefabName) != null) ours[l.m_prefabName.GetStableHashCode()] = l;
+            int back = 0;
+            foreach (object value in all.Values)
+            {
+                ZDO zdo = value as ZDO;
+                if (zdo == null) continue;
+                GameObject prefab = ZNetScene.instance.GetPrefab(zdo.GetPrefab());
+                if (prefab == null || prefab != zones.m_locationProxyPrefab && prefab.GetComponent<LocationProxy>() == null) continue;
+                ZoneSystem.ZoneLocation location;
+                if (!ours.TryGetValue(zdo.GetInt(ZDOVars.s_location), out location)) continue;
+                Vector3 at = zdo.GetPosition();
+                if (zones.m_locationInstances.ContainsKey(ZoneSystem.GetZone(at))) continue;
+                registerLocation.Invoke(zones, new object[] { location, at, true });
+                back++;
+            }
+            if (back > 0) Plugin.Log.LogInfo("Stones in existing worlds: " + back + " stones that stand in the world are back on the game's list.");
+        }
+
         // ---- the pass ----
 
         static IEnumerator Run(System.Action<string> tell)
@@ -222,6 +272,7 @@ namespace StandingStonesOfValheim
                 yield break;
             }
             Plugin.Log.LogInfo("Stones in existing worlds: looking for missing stones...");
+            Relist(zones);
             Index index = BuildIndex();
             yield return null;
             if (Left(zones)) yield break;
@@ -350,18 +401,20 @@ namespace StandingStonesOfValheim
                 inUnexplored += n - e;
                 report.Add(stone.Id + " " + n + (e > 0 ? " (" + e + " in explored land)" : ""));
             }
-            List<string> short_ = new List<string>();
+            List<string> short_ = new List<string>(), none = new List<string>();
             foreach (Stone stone in Stone.All)
             {
                 int have, n;
                 counts.TryGetValue(stone.Id, out have);
                 placed.TryGetValue(stone.Id, out n);
                 if (have + n < Plugin.CopiesPerStone.Value) short_.Add(stone.Id + " " + (have + n));
+                if (have + n == 0) none.Add(stone.Id);
             }
             if (short_.Count > 0) Plugin.Log.LogInfo("Stones in existing worlds: no good spot left for every copy of: " + string.Join(", ", short_.ToArray()) + " (stones now in the world)");
 
             if (Left(zones)) yield break;
             zones.SetGlobalKey(DoneKey);
+            if (Plugin.CopiesPerStone.Value > 0) foreach (string id in none) zones.SetGlobalKey(NoSpotKey + id.ToLowerInvariant());
             string summary = report.Count == 0 ? "every god already had its stones; nothing added."
                 : "added " + (inExplored + inUnexplored) + " stones, " + inExplored + " in explored land and " + inUnexplored + " where nobody has been yet: " + string.Join(", ", report.ToArray()) + ".";
             Plugin.Log.LogInfo("Stones in existing worlds: " + summary);

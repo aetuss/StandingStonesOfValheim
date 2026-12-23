@@ -28,6 +28,9 @@ namespace StandingStonesOfValheim
             ZRoutedRpc.instance.Register<ZPackage>(AnswerRpc, OnAnswer);
         }
 
+        // The game has made its map and read the character's own.
+        internal static bool HasMap(Minimap map) { return (bool)hasMap.GetValue(map); }
+
         // Every second from the map's own tick, while pins are on.
         internal static void Tick(Player player, Minimap map)
         {
@@ -37,7 +40,7 @@ namespace StandingStonesOfValheim
                 asked = 0;
                 next = Time.time + 5f; // (the character's map is read in a moment after they appear)
             }
-            if (Time.time < next || asked >= 3 || !StoneData.OldFindsWait(player) || !(bool)hasMap.GetValue(map) || ZRoutedRpc.instance == null) return;
+            if (Time.time < next || asked >= 3 || !StoneData.OldFindsWait(player) || !HasMap(map) || ZRoutedRpc.instance == null) return;
             asked++;
             next = Time.time + 20f; // (no answer: a server busy, or without this version; three times, then next time)
             ZPackage request = new ZPackage();
@@ -65,6 +68,7 @@ namespace StandingStonesOfValheim
 
         static void OnAnswer(long sender, ZPackage answer)
         {
+            if (sender != Commands.ServerPeer()) return;
             Player player = Player.m_localPlayer;
             Minimap map = Minimap.instance;
             if (player == null || map == null || !StoneData.OldFindsWait(player)) return;
@@ -76,6 +80,7 @@ namespace StandingStonesOfValheim
                 if (Stone.Find(id) == null || !(bool)isExplored.Invoke(map, new object[] { at })) continue;
                 if (MapPins.See(player, id, at)) shown++;
             }
+            if (count == 0) return; // (the server has none on its list yet: asked again)
             StoneData.OldFindsDone(player);
             Plugin.Debug("Stones found before 1.2.0: " + shown + " of " + count + " are on open map");
         }

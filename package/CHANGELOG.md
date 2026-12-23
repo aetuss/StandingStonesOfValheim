@@ -1,18 +1,23 @@
 ## 1.2.0
 
-- Every god has a carved stone of its own: twenty new models, with the god's own things laid out around each one.
-- The rune altar has its own model too, with two bowls. Bind a stone and a bowl fills with something of its god: wolf's teeth for Tyr, fish for Njord, a skull for Hel. The second bowl is for your second slot. Everyone sees their own.
-- Four new gods, twenty stones in all: Idun (Black Forest, stamina comes back faster), Mimir (Swamp, once a day your map opens around you), Hermod (Plains, once a day free and faster running) and Sigyn (Ashlands, resistant to fire). In existing worlds their stones are added the next time the world loads.
-- Stones on your map: like the game's traders, a stone you come near shows on your map with its rune in white. Stones you found before this version go on the map by themselves, where your map is already open.
-- The daily power key (H) calls any power stone's power: Freyja's, Mimir's or Hermod's.
-- The gods' trials: the first touch of a stone gives you its god's trial (block 5 attacks for Tyr, a watch in the mountains at night for Heimdall, and so on). The stone sleeps until you pass it; stones you had already found are awake.
-- The second slot: bind 10 stones to your rune altar and beat Bonemass, and two stones of different kinds can guide you at once. The second one gives half of its benefits and its full cost. The altar has Slot 1 and Slot 2 buttons.
-- A "Standing stones" page in the compendium: what each stone you've found does, your trials and how far along they are, your awake and bound stones, and your slots.
-- Effects and sounds of their own: each god answers with its own when you choose it at its stone or use its power (Thor's lightning, Odin's ravens, Njord's splash...), and finding a stone, binding it, waking it, the second slot and Hel's mark each have theirs. All the game's own, kept short.
-- The rune altar shows each stone's kind, and closes with B on a gamepad.
-- Kills by your blood magic summons count as yours (Odin's trial, Freyja's blessing, the other kill trials).
-- Idun's and Eir's faster regeneration now adds up with Rested the way the game's own bonuses do; Sigyn's text shows the fire resistance she really gives.
-- New config: `Trials`, `SecondSlot`, `SecondSlotBoundStones`, `SecondSlotBossKey`, `SecondSlotStrength`, `StonesOnMap`, `StonesOnMapDistance`. New test command: `ssov_awakeall`.
+- Every stone has a carved model of its own, with its god's things around it.
+- The rune altar has a new model too: its two bowls fill with things of the gods that guide you.
+- Four new stones: Idun (Black Forest), Mimir (Swamp), Hermod (Plains) and Sigyn (Ashlands). Mimir and Hermod give a power once a day.
+- Trials: a stone you find sleeps until you pass its god's trial.
+- A second slot: bind enough stones and beat Bonemass, and two stones guide you at once.
+- Stones you come near show on your map.
+- A "Standing stones" page in the compendium: your stones, your trials and your slots.
+- Each god has its own effect and sound when you choose its stone or use its power.
+- The rune altar shows each stone's kind.
+- Works with Path of Valheiman.
+- Performance has been improved.
+- Eir's faster regeneration now adds up with Rested the way the game's own bonuses do.
+- Fixed: kills by your summons, and enemies finished by burning or poison, didn't count as yours for Freyja's blessing.
+- Fixed: with ZenPlayer, Hel's mark stayed after you emptied your grave.
+- Fixed: stones never came back to a world that had been played without the mod for a while.
+- Settings (F1) now say whose they are and when a change counts.
+- New settings: `Trials`, `SecondSlot`, `SecondSlotBoundStones`, `SecondSlotBossKey`, `SecondSlotStrength`, `StonesOnMap`, `StonesOnMapDistance`.
+- Existing worlds and characters keep working: the stones you've found, chosen and bound stay, those you'd found are awake, and the four new gods' stones are added to your world. 1.1.1 and 1.2.0 can't play together, so the server and every player update together.
 
 ## 1.1.1
 

@@ -31,10 +31,12 @@ namespace StandingStonesOfValheim
             }
             if (Time.time < next) return;
             next = Time.time + 1f;
+            if (!OldFinds.HasMap(map)) return; // (pins put on before that would go when the map is read)
             if (map != pinsOn || player != pinsFor)
             {
-                // Another game or character: the old pins went with the old map.
-                pins.Clear();
+                // Another game or character: the old pins went with the old map. (The same map after a quick respawn:
+                // they come off it first.)
+                Clear();
                 pinsOn = map;
                 pinsFor = player;
                 pinnedList = null;

@@ -80,8 +80,9 @@ namespace StandingStonesOfValheim
 
         static void OnAnswer(long sender, ZPackage answer)
         {
-            int direction = answer.ReadInt();
-            int band = answer.ReadInt();
+            if (sender != Commands.ServerPeer()) return;
+            int direction = Mathf.Min(answer.ReadInt(), Directions.Length - 1);
+            int band = Mathf.Clamp(answer.ReadInt(), 0, 2);
             string text = direction < 0 ? Texts.Get("ssov_hint_none")
                 : Texts.Get("ssov_hint", Texts.Get("ssov_dir_" + Directions[direction]), Texts.Get("ssov_far_" + band));
             Plugin.Instance.StartCoroutine(ShowWhenRead(text));

@@ -12,7 +12,7 @@ Each stone is a Jötunn location built when the game starts: the god's own carve
 
 ## Made with AI
 
-AI was used to help develop this mod: Claude, an AI model by Anthropic, helped with its code, texts and models, and Google's Gemini made the pictures the stones' carvings come from.
+This mod was made with the help of AI: Claude, an AI model by Anthropic, was used to write its code and texts and to make its models.
 
 ## License
 

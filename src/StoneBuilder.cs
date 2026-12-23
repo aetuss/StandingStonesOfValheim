@@ -258,7 +258,7 @@ namespace StandingStonesOfValheim
                     Prop("barrell_static|barrell", 1.45f, 0.8f, back, 75f, -1f, Rest.Bottom);
                     break;
                 case "Frigg": // she spins the clouds
-                    Prop("piece_spinningwheel", -1.95f, 0.9f, front, 25f, 1.9f, Rest.Bottom);
+                    Prop("piece_spinningwheel", -1.95f, 0.75f, front, 25f, 2.1f, Rest.Bottom);
                     Prop("LinenThread", 0.45f, 0.8f, front, 65f, -0.9f, Rest.Lying);
                     Prop("LinenThread", 0.75f, 1.1f, front, 110f, -0.9f, Rest.Lying);
                     Prop("Pickable_Flax_Wild", 1.5f, 0.75f, front, 0f, -1f, Rest.Pivot);
@@ -270,26 +270,29 @@ namespace StandingStonesOfValheim
                     Prop("Fish1", -0.5f, 0.9f, front, 0f, -0.8f, Rest.Lying);
                     Prop("Fish1", -0.05f, 0.95f, front, -10f, -0.85f, Rest.Lying);
                     Prop("SpearChitin", 0.95f, 1f, front, 62f, -0.75f, Rest.Lying);
-                    Prop("TrophySerpent", -2f, 0.9f, back, 205f, 1.5f, Rest.Bottom);
+                    Prop("TrophySerpent", -0.75f, 1f, back, 190f, 1.05f, Rest.Bottom);
                     break;
                 case "Freyr": // fields, and his boar
                     Prop("Pickable_Barley_Wild", -1.75f, 0.8f, front, 0f, -1f, Rest.Pivot);
                     Prop("Pickable_Barley_Wild", 1.8f, 0.8f, front, 110f, -1f, Rest.Pivot);
                     Prop("Cultivator", 0.5f, 0.9f, front, 72f, -0.9f, Rest.Lying);
-                    Prop("Turnip", -0.55f, 0.85f, front, 60f, -0.7f, Rest.Lying);
-                    Prop("Carrot", -0.95f, 1.15f, front, 110f, -0.9f, Rest.Lying);
-                    Prop("Carrot", -0.8f, 0.8f, back, 30f, -0.9f, Rest.Lying);
-                    Prop("Carrot", -0.35f, 1f, back, 70f, -0.9f, Rest.Lying);
-                    Prop("Turnip", 0.4f, 0.9f, back, 20f, -0.7f, Rest.Lying);
-                    Prop("Turnip", 0.95f, 0.9f, back, 120f, -0.7f, Rest.Lying);
+                    // (their leaves held the roots up in the air: a little into the soil)
+                    Prop("Turnip", -0.55f, 0.85f, front, 60f, -0.7f, Rest.Lying, -0.1f);
+                    Prop("Carrot", -0.95f, 1.15f, front, 110f, -0.9f, Rest.Lying, -0.08f);
+                    Prop("Carrot", -0.8f, 0.8f, back, 30f, -0.9f, Rest.Lying, -0.08f);
+                    Prop("Carrot", -0.35f, 1f, back, 70f, -0.9f, Rest.Lying, -0.08f);
+                    Prop("Turnip", 0.4f, 0.9f, back, 20f, -0.7f, Rest.Lying, -0.1f);
+                    Prop("Turnip", 0.95f, 0.9f, back, 120f, -0.7f, Rest.Lying, -0.1f);
                     break;
                 case "Ullr": // the hunter
                     Prop("BowFineWood", 0.6f, 0.85f, front, 95f, -0.95f, Rest.Lying);
                     Prop("ArrowWood", -0.75f, 0.75f, front, 78f, -0.6f, Rest.Lying);
                     Prop("ArrowWood", -0.75f, 0.9f, front, 88f, -0.6f, Rest.Lying);
                     Prop("ArrowWood", -0.75f, 1.05f, front, 98f, -0.6f, Rest.Lying);
-                    Prop("rug_deer", 0f, 1.3f, back, 45f, 2f, Rest.Bottom, 0.03f);
-                    Prop("TrophyDeer", 0f, 1.25f, back, 180f, -1f, Rest.Bottom, 0.04f);
+                    Prop("rug_deer", 0f, 1.3f, back, 45f, 2.2f, Rest.Bottom, 0.03f);
+                    Prop("KnifeCopper", 0.3f, 1.2f, back, 35f, -1.3f, Rest.Lying, 0.05f);
+                    Prop("ArrowFlint", -0.3f, 1.1f, back, 80f, -0.6f, Rest.Lying, 0.05f);
+                    Prop("ArrowFlint", -0.3f, 1.3f, back, 94f, -0.6f, Rest.Lying, 0.05f);
                     break;
                 case "Hel":
                     Prop("crypt_skeleton_laying", 0.15f, 1f, front, 90f, -0.95f, Rest.Bottom);
@@ -314,13 +317,13 @@ namespace StandingStonesOfValheim
                 case "Heimdall": // the watchman: his fires burn
                     Prop("piece_groundtorch", -1.7f, 0.7f, front, 0f, -1.25f, Rest.Bottom, -0.3f);
                     Prop("piece_groundtorch", 1.7f, 0.7f, front, 0f, -1.25f, Rest.Bottom, -0.3f);
-                    Prop("ShieldSilver", -0.5f, 0.9f, front, 20f, -1.3f, Rest.Face);
+                    Prop("ShieldSilver", -0.5f, 0.9f, front, 20f, -1.3f, Rest.Face, -0.09f); // (its grip under the snow, its rim on it)
                     Prop("SwordSilver", 0.5f, 0.9f, front, 75f, -0.95f, Rest.Lying);
                     break;
                 case "Thor":
                     Prop("SledgeIron", 0.4f, 0.95f, front, 80f, -1.15f, Rest.Lying);
                     Prop("Thunderstone", -0.75f, 0.8f, front, 20f, -1.1f, Rest.Bottom);
-                    Prop("Thunderstone", -1.15f, 1.15f, front, 100f, -0.9f, Rest.Bottom);
+                    Prop("Thunderstone", -1.35f, 1.4f, front, 65f, -0.9f, Rest.Bottom);
                     Prop("Thunderstone", 0.7f, 0.9f, back, 40f, -1.1f, Rest.Bottom);
                     Prop("Thunderstone", -0.5f, 1f, back, 160f, -0.9f, Rest.Bottom);
                     break;
@@ -332,24 +335,22 @@ namespace StandingStonesOfValheim
                     }
                     for (int i = 0; i < 3; i++) Prop("Pickable_Dandelion", -0.8f + 0.8f * i, 0.9f + 0.25f * (i % 2), back, 95f * i, -1.2f, Rest.Pivot);
                     break;
-                case "Odin": // his spear and horn, his ravens' feathers, and the hood he wanders in
+                case "Odin": // his spear and horn, and the hood he wanders in
                     Prop("SpearSplitner", 0.3f, 0.85f, front, 84f, -0.8f, Rest.Lying);
                     Prop("TankardOdin", -0.85f, 1.3f, front, 60f, -1.9f, Rest.Lying);
-                    Prop("Feathers", 0.7f, 1.35f, front, 30f, -0.6f, Rest.Bottom);
-                    Prop("HelmetOdin", -0.45f, 0.95f, back, 160f, -1.2f, Rest.Bottom);
-                    Prop("Feathers", 0.7f, 0.95f, back, 140f, -0.6f, Rest.Bottom);
+                    Prop("HelmetOdin", 0f, 0.95f, back, 160f, -1.2f, Rest.Bottom, -0.06f);
                     break;
-                case "Freyja": // gold and amber, her tears, and her falcon's feathers
+                case "Freyja": // gold and amber, her tears
                     Prop("Amber", -0.5f, 0.8f, front, 20f, -1.3f, Rest.Bottom);
                     Prop("Amber", -0.95f, 0.95f, front, 100f, -1.3f, Rest.Bottom);
                     Prop("AmberPearl", -0.7f, 1.1f, front, 0f, -1.4f, Rest.Bottom);
                     Prop("AmberPearl", -0.3f, 1.05f, front, 90f, -1.2f, Rest.Bottom);
                     Prop("Ruby", -0.05f, 0.85f, front, 50f, -1.2f, Rest.Bottom);
                     Prop("Coins", 0.25f, 1.1f, front, 0f, -1.4f, Rest.Bottom);
-                    Prop("Feathers", 0.85f, 0.95f, front, 60f, -0.65f, Rest.Bottom);
+                    Prop("Amber", 0.7f, 0.85f, front, 160f, -1.1f, Rest.Bottom);
                     Prop("Amber", 0.4f, 0.85f, back, 60f, -1.3f, Rest.Bottom);
                     Prop("AmberPearl", 0f, 1f, back, 0f, -1.4f, Rest.Bottom);
-                    Prop("Feathers", -0.7f, 0.95f, back, 200f, -0.65f, Rest.Bottom);
+                    Prop("Coins", -0.45f, 0.95f, back, 200f, -1.3f, Rest.Bottom);
                     break;
                 case "Loki": // his knives and his bonds
                     Prop("KnifeSkollAndHati", 0.6f, 0.85f, front, 30f, -1.2f, Rest.Lying);
@@ -457,12 +458,35 @@ namespace StandingStonesOfValheim
                 sink += 0.008f; // (thin things right on the ground show a line of light under them)
                 Move(go, b, new Vector3(x, -sink, z));
             }
+            if (rest != Rest.Pivot) Solid(go, rest, LocalBounds(go).size.y);
             taken.Add(LocalBounds(go));
             SettleOnGround settle = go.AddComponent<SettleOnGround>();
             settle.m_sink = sink;
             settle.m_byPivot = rest == Rest.Pivot;
             settle.m_low = Lowest(go);
             Plugin.Debug("  " + go.name + " " + rest + ", size " + b.size.ToString("F2") + " at " + x.ToString("F2") + ", " + z.ToString("F2"));
+        }
+
+        // The game's items stop no one: they're made to be walked over and picked up. A trophy or a horn as high as a
+        // shin stops a player like any other thing standing there; what lies flat is still stepped over, and plants
+        // are walked through as everywhere. (A fish is on the creatures' layer: this one is no creature.)
+        static void Solid(GameObject go, Rest rest, float height)
+        {
+            int item = LayerMask.NameToLayer("item"), creature = LayerMask.NameToLayer("character");
+            int to = height >= (rest == Rest.Bottom ? 0.3f : 0.45f) ? LayerMask.NameToLayer("static_solid") : item;
+            foreach (Collider collider in go.GetComponentsInChildren<Collider>(true))
+            {
+                if (collider.gameObject.layer != item && collider.gameObject.layer != creature) continue;
+                collider.gameObject.layer = to;
+                // The game reads the shapes of solid things for its creatures' paths, and logs an error for a mesh it
+                // can't read (Odin's horn): a box of the same size stands in for it.
+                MeshCollider shape = collider as MeshCollider;
+                if (to == item || shape == null || shape.sharedMesh == null || shape.sharedMesh.isReadable) continue;
+                BoxCollider box = shape.gameObject.AddComponent<BoxCollider>();
+                box.center = shape.sharedMesh.bounds.center;
+                box.size = shape.sharedMesh.bounds.size;
+                Object.DestroyImmediate(shape);
+            }
         }
 
         // A crafting station looks at work: its fire (the cauldron's simmering pot) and its in-use parts; a torch burns.
@@ -707,6 +731,19 @@ namespace StandingStonesOfValheim
                 if (drawn != null && !drawn.enabled) continue;
                 Matrix4x4 to = root.transform.worldToLocalMatrix * filter.transform.localToWorldMatrix;
                 foreach (Vector3 v in Still.Points(filter.sharedMesh))
+                {
+                    Vector3 p = to.MultiplyPoint3x4(v);
+                    if (!any) { result = new Bounds(p, Vector3.zero); any = true; }
+                    else result.Encapsulate(p);
+                }
+            }
+            if (any) return result;
+            // (one that moves, the spinning wheel, has no plain mesh: by the shape that stops a player)
+            foreach (MeshCollider shape in go.GetComponentsInChildren<MeshCollider>(true))
+            {
+                if (shape.sharedMesh == null || !ActiveBelow(shape.transform, go.transform)) continue;
+                Matrix4x4 to = root.transform.worldToLocalMatrix * shape.transform.localToWorldMatrix;
+                foreach (Vector3 v in Still.Points(shape.sharedMesh))
                 {
                     Vector3 p = to.MultiplyPoint3x4(v);
                     if (!any) { result = new Bounds(p, Vector3.zero); any = true; }

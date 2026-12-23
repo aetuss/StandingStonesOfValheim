@@ -2,7 +2,7 @@
   "name": "StandingStonesOfValheim",
   "version_number": "1.2.0",
   "website_url": "https://github.com/aetuss/StandingStonesOfValheim",
-  "description": "Skyrim-style standing stones of the Norse gods, hidden around the world. Find them, choose one, and it guides you: faster skills, blessings, bargains with a cost, or a power once a day.",
+  "description": "Twenty carved standing stones of the Norse gods, hidden around the world. Find one, pass its god's trial, choose it, and it guides you: faster skills, blessings, bargains with a cost, or a power once a day. New or existing worlds.",
   "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2360",
     "ValheimModding-Jotunn-2.30.2"

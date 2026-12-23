@@ -167,6 +167,7 @@ namespace StandingStonesOfValheim
                 yield return Wait(1f);
             }
             Safely(true);
+            StandsBefore();
             yield return Wait(25f); // (the stones of an existing world are looked for 10 s after it loads)
             // (a new character's first flight: nothing hurts them, and no window stays open)
             float landed = Time.realtimeSinceStartup + 180f;
@@ -177,11 +178,38 @@ namespace StandingStonesOfValheim
             else if (what == "old_check") yield return OldCheck();
             else if (what == "death") { StoneData.AddFound(Player.m_localPlayer, "Hel"); StoneData.AddAwake(Player.m_localPlayer, "Hel"); yield return Death(); }
             else if (what.StartsWith("look ")) yield return Looks(what.Substring(5).Split(' '));
+            else if (what == "english") yield return English();
             else if (what.StartsWith("things ")) yield return Things(what.Substring(7).Split(' '));
             else yield return All(what == "full");
 #endif
             Quit();
         }
+
+        // Where stones already stand, by the game's own records: each must be on the game's list too.
+        static void StandsBefore()
+        {
+#if !SSOV_OLD
+            Plugin.Instance.StartCoroutine(Stands());
+#endif
+        }
+
+#if !SSOV_OLD
+        static IEnumerator Stands()
+        {
+            yield return Wait(24f);
+            Dictionary<ZDOID, ZDO> zdos = Traverse.Create(ZDOMan.instance).Field("m_objectsByID").GetValue<Dictionary<ZDOID, ZDO>>();
+            int stand = 0, listed = 0;
+            foreach (ZDO zdo in zdos.Values)
+                foreach (Stone stone in Stone.All)
+                {
+                    if (zdo.GetInt(ZDOVars.s_location) != stone.LocationName.GetStableHashCode()) continue;
+                    stand++;
+                    ZoneSystem.LocationInstance i;
+                    if (ZoneSystem.instance.m_locationInstances.TryGetValue(ZoneSystem.GetZone(zdo.GetPosition()), out i) && i.m_location.m_prefabName == stone.LocationName && i.m_placed) listed++;
+                }
+            Check("stones that stand are on the game's list", stand == listed, listed + " of " + stand);
+        }
+#endif
 
         static void Safely(bool on)
         {
@@ -237,6 +265,15 @@ namespace StandingStonesOfValheim
         }
 
 #if !SSOV_OLD
+        static string AltarsKept()
+        {
+            string all = "";
+            int hash = RuneAltar.PrefabName.GetStableHashCode();
+            Dictionary<ZDOID, ZDO> zdos = Traverse.Create(ZDOMan.instance).Field("m_objectsByID").GetValue<Dictionary<ZDOID, ZDO>>();
+            foreach (ZDO zdo in zdos.Values) if (zdo.GetPrefab() == hash) all += " " + zdo.GetPosition().ToString("F1") + (zdo.Persistent ? "" : " not kept");
+            return zdos.Count + " objects, altars:" + all + "; player at " + Player.m_localPlayer.transform.position.ToString("F1");
+        }
+
         static IEnumerator OldCheck()
         {
             Player player = Player.m_localPlayer;
@@ -254,6 +291,34 @@ namespace StandingStonesOfValheim
             Check("Thor still chosen and working", StoneEffects.LocalHas("Thor"));
             Check("Freyja's last day kept", StoneData.LastDaily(player, "Freyja") == 3, StoneData.LastDaily(player, "Freyja").ToString());
             Check("Hel's mark kept", HelMark.IsMarked(player));
+            // the altar the old version's run built
+            Note("  " + AltarsKept());
+            foreach (ZDO zdo in Traverse.Create(ZDOMan.instance).Field("m_objectsByID").GetValue<Dictionary<ZDOID, ZDO>>().Values)
+                if (zdo.GetPrefab() == RuneAltar.PrefabName.GetStableHashCode()) { player.TeleportTo(zdo.GetPosition() + new Vector3(2f, 1f, 2f), Quaternion.identity, true); break; }
+            yield return Arrived();
+            yield return Wait(4f);
+            RuneAltarPiece altar = null;
+            foreach (RuneAltarPiece a in Object.FindObjectsByType<RuneAltarPiece>(FindObjectsSortMode.None)) if (Vector3.Distance(a.transform.position, player.transform.position) < 30f) altar = a;
+            Check("the old altar still stands", altar != null, altar != null ? Vector3.Distance(altar.transform.position, player.transform.position).ToString("F1") + " m away" : "");
+            if (altar != null)
+            {
+                Bounds b = Seen(altar.transform);
+                Check("it has the new model, on the ground", altar.GetComponentsInChildren<AltarBowls>(true).Length == 1, "size " + b.size.ToString("F1") + ", foot " + (b.min.y - Effects.OnGround(altar.transform.position).y).ToString("F2"));
+                WearNTear wear = altar.GetComponent<WearNTear>();
+                Check("it's whole", wear != null && wear.GetHealthPercentage() > 0.99f, wear != null ? wear.GetHealthPercentage().ToString("F2") : "no wear");
+                Safe("old altar", () => altar.Interact(player, false, false));
+                yield return Wait(1f);
+                Check("its window opens", AltarPanel.IsOpen);
+                yield return Picture("old_altar_window");
+                AltarPanel.Close();
+                yield return Wait(1f);
+                Camera cam = Utils.GetMainCamera();
+                GameCamera.instance.enabled = false;
+                yield return Shoot(cam, altar.transform.position, altar.transform.forward * 2.4f + Vector3.up * 2f, 0.6f, "old_altar");
+                yield return Shoot(cam, altar.transform.position, altar.transform.forward * -2.4f + Vector3.up * 2f, 0.6f, "old_altar_2");
+                GameCamera.instance.enabled = true;
+            }
+            foreach (KeyValuePair<BepInEx.Configuration.ConfigDefinition, BepInEx.Configuration.ConfigEntryBase> e in Plugin.Instance.Config) Note("  setting " + e.Key.Key + " = " + e.Value.GetSerializedValue());
             Check("a stone not found before sleeps", !Trials.IsAwake(player, Stone.Find("Odin")));
             // (the old version's run opened the map at the first stone of Tyr and of Odin, and nowhere else)
             foreach (string id in new[] { "Tyr", "Hel", "Thor", "Odin" })
@@ -563,15 +628,17 @@ namespace StandingStonesOfValheim
 
         static IEnumerator Looks(string[] ids)
         {
-            bool swift = ids[0] == "swift";
+            bool swift = ids[0] == "swift" || ids[0] == "props";
             string counts;
             Check("every stone in this world", Placed(out counts), counts);
+            Note("  " + AltarsKept());
             foreach (string word in ids)
             {
                 bool far = ids[0] == "far" || word.StartsWith("far:");
                 string id = word.StartsWith("far:") ? word.Substring(4) : word;
-                if (id == "quick" || id == "swift" || id == "far") continue; // (first word: by day only; or few pictures of many stones)
+                if (id == "quick" || id == "swift" || id == "far" || id == "props") continue; // (first word: by day only; or few pictures of many stones)
                 if (id == "altar") { yield return AltarLook(); continue; }
+                if (id.StartsWith("away:")) { yield return Away(id.Substring(5)); continue; }
                 if (id.StartsWith("things:")) { yield return Things(id.Substring(7).Split(',')); continue; }
                 Stone stone = Stone.Find(id);
                 List<ZoneSystem.LocationInstance> places = stone != null ? Commands.Instances(stone) : null;
@@ -592,6 +659,7 @@ namespace StandingStonesOfValheim
                 foreach (RuneCarving rune in root.GetComponentsInChildren<RuneCarving>())
                     Note("  rune at " + root.InverseTransformPoint(rune.transform.position).ToString("F2") + ", pillar bounds " + body.bounds.size.ToString("F2"));
                 Safe(id + " props", () => MeasureProps(id, root, here.transform));
+                Safe(id + " what stops a player", () => Stops(id, root));
                 // whether a player is stopped by it: a ball of a player's size thrown at each side
                 foreach (Vector3 way in new[] { root.forward, -root.forward, root.right, -root.right })
                 {
@@ -608,6 +676,13 @@ namespace StandingStonesOfValheim
                 if (far) { yield return FarLook(id, root, cam, ground); continue; }
                 Weather("Clear", 0.5f);
                 yield return Wait(swift ? 5f : 15f);
+                if (ids[0] == "props")
+                {
+                    yield return CloseUps(id, root, here.transform, cam);
+                    Weather("", 0.5f);
+                    GameCamera.instance.enabled = true;
+                    continue;
+                }
                 if (swift)
                 {
                     yield return Shoot(cam, ground, f * 6.5f + Vector3.up * 1.8f, 1.7f, id + "_01_front");
@@ -651,6 +726,101 @@ namespace StandingStonesOfValheim
                 Weather("", 0.5f);
                 GameCamera.instance.enabled = true;
             }
+        }
+
+        // A stone from where its part of the world isn't loaded, then walking up to it: what a mod that draws the far
+        // land makes of it, and what comes into sight on the way.
+        static IEnumerator Away(string id)
+        {
+            Player player = Player.m_localPlayer;
+            List<ZoneSystem.LocationInstance> places = Commands.Instances(Stone.Find(id));
+            if (places.Count == 0) { Check(id, false, "no such stone here"); yield break; }
+            Vector3 at = places[0].m_position;
+            Vector3 way = Vector3.forward;
+            float open = float.MaxValue;
+            for (int i = 0; i < 24; i++) // the side with the least land in the way
+            {
+                Vector3 w = Quaternion.Euler(0f, i * 15f, 0f) * Vector3.forward;
+                float most = 0f;
+                for (float d = 20f; d <= 400f; d += 10f) most = Mathf.Max(most, WorldGenerator.instance.GetHeight(at.x + w.x * d, at.z + w.z * d) - at.y);
+                if (most < open) { open = most; way = w; }
+            }
+            Camera cam = Utils.GetMainCamera();
+            Weather("Clear", 0.5f);
+            player.TeleportTo(at + way * 6f + Vector3.up, Quaternion.identity, true); // (been there once)
+            yield return Arrived();
+            yield return Wait(6f);
+            foreach (float d in new[] { 400f, 250f, 160f, 120f, 90f, 60f, 30f })
+            {
+                Vector3 stand = at + way * d;
+                stand.y = Mathf.Max(WorldGenerator.instance.GetHeight(stand.x, stand.z), 30f) + 1f;
+                player.TeleportTo(stand, Quaternion.identity, true);
+                yield return Arrived();
+                yield return Wait(d > 200f ? 10f : 5f);
+                GameCamera.instance.enabled = false;
+                Hud.instance.gameObject.SetActive(false);
+                bool loaded = false;
+                foreach (StandingStone s in MapPins.Loaded) if (s != null && s.m_stoneId == id && Utils.DistanceXZ(s.transform.position, at) < 20f) loaded = true;
+                Vector3 from = new Vector3(stand.x, Mathf.Max(stand.y, at.y) + 6f + d * 0.16f, stand.z);
+                cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at + Vector3.up * 1.5f - from));
+                float fov = cam.fieldOfView;
+                cam.fieldOfView = Mathf.Clamp(900f / d, 6f, fov);
+                yield return Wait(1f);
+                Note("  " + id + " from " + d + " m: " + (loaded ? "loaded" : "not loaded"));
+                yield return Picture(id + "_away_" + d.ToString("000"));
+                cam.fieldOfView = fov;
+                GameCamera.instance.enabled = true;
+            }
+            Hud.instance.gameObject.SetActive(true);
+            Weather("", 0.5f);
+        }
+
+        // Pictures with the game in English, whatever language it's played in (nothing of the choice is saved): Thor's
+        // answer, the altar's window and the compendium.
+        static IEnumerator English()
+        {
+            Note("english " + Localization.instance.SetupLanguage("English"));
+            yield return Wait(2f);
+            Player player = Player.m_localPlayer;
+            Midday();
+            Vector3 home = player.transform.position;
+            Stone thor = Stone.Find("Thor");
+            Vector3 at = Commands.Instances(thor)[0].m_position;
+            player.TeleportTo(at + new Vector3(6f, 1f, 6f), Quaternion.identity, true);
+            yield return Arrived();
+            Weather("Clear", 0.68f);
+            yield return Wait(8f);
+            StandingStone here = null;
+            foreach (StandingStone s in MapPins.Loaded) if (s != null && s.m_stoneId == "Thor" && Utils.DistanceXZ(s.transform.position, at) < 20f) here = s;
+            if (here != null)
+            {
+                Transform root = here.transform.parent;
+                Vector3 ground = Effects.OnGround(here.transform.position), f = -root.forward, side = root.right;
+                player.transform.position = Effects.OnGround(ground + f * 2.6f - side * 2.2f) + Vector3.up * 0.1f;
+                Camera cam = Utils.GetMainCamera();
+                GameCamera.instance.enabled = false;
+                Hud.instance.gameObject.SetActive(false);
+                StoneData.AddFound(player, "Thor");
+                StoneData.AddAwake(player, "Thor");
+                Vector3 from = ground + f * 6.5f + side * 2.5f + Vector3.up * 2f;
+                cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(ground + Vector3.up * 1.8f - from));
+                yield return Wait(1f);
+                MessageHud.instance.gameObject.SetActive(false);
+                here.Interact(player, false, true);
+                yield return Wait(0.25f);
+                yield return Picture("en_thor_1");
+                yield return Wait(0.3f);
+                yield return Picture("en_thor_2");
+                MessageHud.instance.gameObject.SetActive(true);
+                Hud.instance.gameObject.SetActive(true);
+                GameCamera.instance.enabled = true;
+            }
+            player.TeleportTo(home, Quaternion.identity, true);
+            yield return Arrived();
+            Midday();
+            yield return Altar();
+            yield return Pages();
+            Weather("", 0.5f);
         }
 
         // The game's things one by one, to choose props by: whether it's there, how big, and a picture of it as it lies.
@@ -738,6 +908,79 @@ namespace StandingStonesOfValheim
                 float lift = settle != null ? Mathf.Max(0f, -settle.m_sink) : 0f; // (laid on another thing, or on snow)
                 bool good = low < lift + 0.03f && inside == 0 && buried < all * 0.6f;
                 Check(id + "'s " + child.name, good, "lowest " + low.ToString("F2") + ", top " + top.ToString("F2") + ", buried " + (100 * buried / all) + "%, in the stone " + inside + "/" + all + ", at " + at.ToString("F1") + (real ? "" : " (by its box)"));
+            }
+        }
+
+        static Bounds Seen(Transform thing)
+        {
+            Bounds b = new Bounds(thing.position, Vector3.zero);
+            bool any = false;
+            foreach (Renderer r in thing.GetComponentsInChildren<Renderer>())
+            {
+                if (!r.enabled || !(r is MeshRenderer || r is SkinnedMeshRenderer)) continue;
+                if (!any) { b = r.bounds; any = true; }
+                else b.Encapsulate(r.bounds);
+            }
+            return b;
+        }
+
+        // Whether a player walks through each thing: a body like theirs moved at it from eight sides, against every
+        // layer the game lets a player collide with. What's low enough to step over needn't stop anyone.
+        static void Stops(string id, Transform root)
+        {
+            int body = Player.m_localPlayer.gameObject.layer, mask = 0;
+            for (int i = 0; i < 32; i++) if (!Physics.GetIgnoreLayerCollision(body, i)) mask |= 1 << i;
+            CapsuleCollider shape = Player.m_localPlayer.GetComponent<CapsuleCollider>();
+            float radius = shape != null ? shape.radius : 0.4f;
+            foreach (Transform child in root)
+            {
+                if (child.name.StartsWith("SSoV_")) continue;
+                Bounds b = Seen(child);
+                if (b.size == Vector3.zero) { Check(id + "'s " + child.name, false, "nothing drawn; " + child.GetComponentsInChildren<Renderer>(true).Length + " renderers"); continue; }
+                float ground = Effects.OnGround(b.center).y, top = b.max.y - ground;
+                string has = "";
+                foreach (Collider c in child.GetComponentsInChildren<Collider>(true))
+                    has += " " + c.GetType().Name.Replace("Collider", "") + "/" + LayerMask.LayerToName(c.gameObject.layer) + (c.isTrigger ? "/trigger" : "") + (c.enabled && c.gameObject.activeInHierarchy ? "" : "/off") + (((1 << c.gameObject.layer) & mask) == 0 ? "/passes" : "") + " " + c.bounds.size.ToString("F1");
+                int stopped = 0;
+                const int sides = 8;
+                for (int i = 0; i < sides; i++)
+                {
+                    Vector3 way = Quaternion.Euler(0f, i * 360f / sides, 0f) * Vector3.forward;
+                    Vector3 low = new Vector3(b.center.x, ground + radius * 0.6f + 0.12f, b.center.z) - way * 3f;
+                    bool hit = false;
+                    foreach (RaycastHit h in Physics.CapsuleCastAll(low, low + Vector3.up * Mathf.Max(0.1f, 1.85f - 1.2f * radius - 0.12f), radius * 0.6f, way, 3f, mask, QueryTriggerInteraction.Ignore))
+                        if (h.collider.transform.IsChildOf(child)) hit = true;
+                    if (hit) stopped++;
+                }
+                bool plant = child.name.StartsWith("Pickable_") && child.name != "Pickable_ForestCryptRemains01" || child.name.EndsWith("Bush"); // (walked through in the game too)
+                Check(id + "'s " + child.name + (plant ? " is a plant" : top > 0.5f ? " stops a player" : " is low"), plant || top <= 0.5f || stopped == sides, "height " + top.ToString("F2") + ", from " + stopped + " of " + sides + " sides, size " + b.size.ToString("F1") + ", at " + root.InverseTransformPoint(b.center).ToString("F1") + ";" + (has.Length > 0 ? has : " no collider"));
+            }
+        }
+
+        // Each thing by itself, as a player bending down to it would see it: from outside, and from its side low down.
+        static IEnumerator CloseUps(string id, Transform root, Transform pillar, Camera cam)
+        {
+            int n = 0;
+            string last = "";
+            foreach (Transform child in root)
+            {
+                if (child.name.StartsWith("SSoV_") || child.name.StartsWith("Rock_") || child.name.StartsWith("rock4") || child.name == last && child.name.StartsWith("Pickable")) continue;
+                last = child.name;
+                Bounds b = Seen(child);
+                if (b.size == Vector3.zero) continue;
+                Vector3 local = root.InverseTransformPoint(b.center);
+                Vector3 outward = root.TransformDirection(new Vector3(local.x * 0.4f, 0f, Mathf.Abs(local.z) > 0.3f ? local.z : local.x)).normalized;
+                Vector3 side = Vector3.Cross(Vector3.up, outward);
+                float d = Mathf.Max(1.3f, b.size.magnitude * 1.15f);
+                foreach (bool low in new[] { false, true })
+                {
+                    Vector3 from = b.center + (low ? side * d * 0.9f + outward * d * 0.35f + Vector3.up * 0.18f * d : outward * d * 0.8f + Vector3.up * d * 0.75f);
+                    from.y = Mathf.Max(from.y, Effects.OnGround(from).y + 0.25f);
+                    cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(b.center - from));
+                    yield return Wait(0.35f);
+                    yield return Picture(id + "_" + n.ToString("00") + (low ? "b_" : "a_") + child.name.Split('|')[0]);
+                }
+                n++;
             }
         }
 
@@ -1240,7 +1483,7 @@ namespace StandingStonesOfValheim
             if (Press("Seç")) yield return Wait(1.5f); // (Path of Valheiman asks a new character something)
             InventoryGui.instance.Show(null);
             yield return Wait(1.5f);
-            InventoryGui.instance.OnOpenTexts();
+            Safe("the compendium opens", () => InventoryGui.instance.OnOpenTexts());
             yield return Wait(1.5f);
             TextsDialog dialog = InventoryGui.instance.m_textsDialog;
             string title = Texts.Get("ssov_page_title");
@@ -1260,6 +1503,22 @@ namespace StandingStonesOfValheim
             foreach (TextsDialog.TextInfo t in texts) if (t.m_topic == title) ours++;
             Check("it's there once", ours == 1 || elsewhere, ours.ToString());
             yield return Picture("page_list");
+            // (RuneheimUI draws the game's list in a window of its own)
+            BepInEx.PluginInfo rune;
+            if (BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue("daytreee.runeheimui", out rune))
+            {
+                bool listed = false;
+                foreach (TMPro.TMP_Text label in Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None)) if (label.isActiveAndEnabled && label.text != null && label.text.Contains(title)) listed = true;
+                Check("RuneheimUI's compendium lists the stones' page", listed);
+                bool pressed = Press(title);
+                if (!pressed) Safe("choosing it there", () => AccessTools.Method(rune.Instance.GetType().Assembly.GetType("RuneheimUI.CompendiumWindow"), "Select", new[] { typeof(string) }).Invoke(null, new object[] { title }));
+                yield return Wait(1.5f);
+                string shown = "";
+                foreach (TMPro.TMP_Text label in Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None))
+                    if (label.isActiveAndEnabled && label.text != null && label.text.Contains(Stone.Find("Tyr").EffectText(false))) shown = label.text;
+                Check("the page opens and reads there", shown.Length > 0, (pressed ? "by its row" : "by its name") + ", " + shown.Length + " letters");
+                yield return Picture("page_runeheim");
+            }
             if (page != null)
             {
                 Safe("page", () => Traverse.Create(dialog).Method("OnSelectText", new[] { typeof(TextsDialog.TextInfo) }).GetValue(page));

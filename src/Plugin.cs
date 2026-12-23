@@ -39,7 +39,7 @@ namespace StandingStonesOfValheim
         // At the end of every setting's description: whose it is, and when a change counts.
         internal const string ServerNow = " [Server: set by the host or a server admin, the same for everyone. Counts at once.]";
         const string ServerPlacing = " [Server: set by the host or a server admin. Counts for the next world made and the next time missing stones are added; stones already placed stay.]";
-        const string ServerLoad = " [Server: set by the host or a server admin. Counts the next time a world is loaded.]";
+        const string ServerLoad = " [Server: set by the host or a server admin. Turned on, it counts at once (about ten seconds later); turned off, the next time a world is loaded.]";
         const string Yours = " [Yours: each player sets their own. Counts at once.]";
 
         void Awake()
@@ -76,7 +76,7 @@ namespace StandingStonesOfValheim
             DailyKey = Config.Bind("2 - Keys", "DailyPowerKey", new KeyboardShortcut(KeyCode.H),
                 "The key that calls your power stone's daily power (Freyja's, Mimir's or Hermod's). Ignored while Alt is held, so Alt+H stays free for other mods." + Yours);
             DebugLog = Config.Bind("9 - Debug", "DebugLog", false,
-                "Writes how the stones were built and where they are to the BepInEx log. Useful when reporting a problem. Set it before starting the game to have how the stones were built too." + Yours);
+                "Writes what the mod does to the BepInEx log. Useful when reporting a problem. How the stones were built is only written if it was on when the game started." + Yours);
             Stone.BindConfig(Config);
 
             Texts.LoadOwn();
