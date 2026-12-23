@@ -80,7 +80,7 @@ namespace StandingStonesOfValheim
                 if (Stone.Find(id) == null || !(bool)isExplored.Invoke(map, new object[] { at })) continue;
                 if (MapPins.See(player, id, at)) shown++;
             }
-            if (count == 0) return; // (the server has none on its list yet: asked again)
+            if (count == 0 && asked < 3) return; // (the server has none on its list yet: asked again; none at all the third time)
             StoneData.OldFindsDone(player);
             Plugin.Debug("Stones found before 1.2.0: " + shown + " of " + count + " are on open map");
         }

@@ -13,7 +13,7 @@ import _img as im
 from _stone import ATLAS, MARGIN, Mesh, Stone
 
 WORN = 0.012   # the edges' wear: where two faces meet, both stand back by this
-FOOT = 0.25    # how far it goes on under the ground
+FOOT = 0.1     # how far it goes on under the ground (no more: on an upper floor it showed through the ceiling below)
 
 
 class Face(Stone):

@@ -179,6 +179,8 @@ namespace StandingStonesOfValheim
             else if (what == "death") { StoneData.AddFound(Player.m_localPlayer, "Hel"); StoneData.AddAwake(Player.m_localPlayer, "Hel"); yield return Death(); }
             else if (what.StartsWith("look ")) yield return Looks(what.Substring(5).Split(' '));
             else if (what == "english") yield return English();
+            else if (what == "house") yield return House();
+            else if (what.StartsWith("page ")) yield return PagePictures(what.Substring(5).Split(' '));
             else if (what == "pages")
             {
                 foreach (Stone stone in Stone.All) { StoneData.AddFound(Player.m_localPlayer, stone.Id); if (stone.Kind != StoneKind.Cost) StoneData.AddAwake(Player.m_localPlayer, stone.Id); }
@@ -777,6 +779,237 @@ namespace StandingStonesOfValheim
                 GameCamera.instance.enabled = true;
             }
             Hud.instance.gameObject.SetActive(true);
+            Weather("", 0.5f);
+        }
+
+        // Pictures for the mod's page, with no one and no window in them: each stone from its places in the world, from
+        // both sides and at a few hours, to pick the best from; and the altar in a furnished room.
+        static IEnumerator PagePictures(string[] ids)
+        {
+            Player player = Player.m_localPlayer;
+            Camera cam = Utils.GetMainCamera();
+            Vector3 home = player.transform.position;
+            foreach (string id in ids)
+            {
+                if (id == "windows") { yield return Windows(); continue; }
+                if (id == "altar") { player.TeleportTo(home, Quaternion.identity, true); yield return Arrived(); yield return Room(cam); continue; }
+                List<ZoneSystem.LocationInstance> places = Commands.Instances(Stone.Find(id));
+                for (int n = 0; n < places.Count; n++)
+                {
+                    Vector3 at = places[n].m_position;
+                    player.TeleportTo(at + new Vector3(7f, 1f, 7f), Quaternion.identity, true);
+                    yield return Arrived();
+                    yield return Wait(2f);
+                    StandingStone here = null;
+                    foreach (StandingStone s in MapPins.Loaded) if (s != null && s.m_stoneId == id && Utils.DistanceXZ(s.transform.position, at) < 20f) here = s;
+                    if (here == null) continue;
+                    Transform root = here.transform.parent;
+                    Vector3 ground = Effects.OnGround(here.transform.position), f = -root.forward, r = root.right;
+                    GameCamera.instance.enabled = false;
+                    Hud.instance.gameObject.SetActive(false);
+                    MessageHud.instance.gameObject.SetActive(false);
+                    float[] hours = id == "Heimdall" ? new[] { 0.99f, 0.8f } : id == "Loki" ? new[] { 0.5f, 0.35f } : new[] { 0.36f, 0.66f };
+                    foreach (float hour in hours)
+                    {
+                        Weather("Clear", hour);
+                        yield return Wait(5f);
+                        foreach (int side in new[] { -1, 1 })
+                        {
+                            Vector3 offset = f * 5.4f + r * (id == "Heimdall" ? 0.9f : 2.7f) * side + Vector3.up * 1.7f;
+                            player.transform.position = Effects.OnGround(ground + new Vector3(offset.x, 0f, offset.z) * 2.6f) + Vector3.up * 0.2f;
+                            Vector3 from = ground + offset;
+                            from.y = Mathf.Max(from.y, Effects.OnGround(from).y + 1.2f);
+                            cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(ground + Vector3.up * 1.55f - from));
+                            yield return Wait(0.8f);
+                            string name = id + "_" + n + "_" + Mathf.RoundToInt(hour * 100f) + (side < 0 ? "L" : "R");
+                            yield return Picture(name);
+                            if (id != "Thor") continue;
+                            player.transform.position = Effects.OnGround(ground - f * 3f) + Vector3.up * 0.2f; // (behind the stone, out of sight)
+                            StoneData.SetActive(player, null);
+                            StoneData.AddFound(player, id);
+                            StoneData.AddAwake(player, id);
+                            StoneFlare.At(here.transform);
+                            Effects.Moment("Thor", ground + f * 1.2f);
+                            for (int k = 0; k < 3; k++) { yield return Wait(k == 0 ? 0.12f : 0.16f); yield return Picture(name + "_bolt" + k); }
+                            yield return Wait(4f);
+                        }
+                    }
+                    MessageHud.instance.gameObject.SetActive(true);
+                    Hud.instance.gameObject.SetActive(true);
+                    GameCamera.instance.enabled = true;
+                }
+            }
+            Weather("", 0.5f);
+        }
+
+        // The altar's window and the compendium page, in English and at twice the screen's size.
+        static IEnumerator Windows()
+        {
+            Player player = Player.m_localPlayer;
+            Localization.instance.SetupLanguage("English");
+            yield return Wait(1f);
+            MessageHud.instance.gameObject.SetActive(false);
+            foreach (Stone stone in Stone.All) StoneData.AddFound(player, stone.Id);
+            foreach (string id in new[] { "Tyr", "Bragi", "Frigg", "Freyr", "Ullr", "Hel", "Eir", "Mimir", "Skadi", "Heimdall", "Thor" }) StoneData.AddAwake(player, id);
+            foreach (string id in new[] { "Tyr", "Frigg", "Freyr", "Ullr", "Hel", "Mimir" }) StoneData.AddBound(player, id);
+            StoneData.OpenSlot2(player);
+            StoneData.SetActive(player, Stone.Find("Tyr"));
+            StoneData.SetActive2(player, Stone.Find("Hel"));
+            StoneEffects.Apply(player);
+            Trials.Reset();
+            AltarPanel.Open(player, player.transform.position);
+            yield return Wait(1.5f);
+            yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "win_altar.png"), 2);
+            yield return Wait(2f);
+            AltarPanel.Close();
+            InventoryGui.instance.Show(null);
+            yield return Wait(1.5f);
+            Safe("compendium", () => InventoryGui.instance.OnOpenTexts());
+            yield return Wait(1.5f);
+            TextsDialog dialog = InventoryGui.instance.m_textsDialog;
+            foreach (TextsDialog.TextInfo t in Traverse.Create(dialog).Field("m_texts").GetValue<List<TextsDialog.TextInfo>>())
+                if (t.m_topic == Texts.Get("ssov_page_title")) { TextsDialog.TextInfo page = t; Safe("page", () => Traverse.Create(dialog).Method("OnSelectText", new[] { typeof(TextsDialog.TextInfo) }).GetValue(page)); break; }
+            yield return Wait(2f);
+            yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "win_page.png"), 2);
+            yield return Wait(2f);
+            InventoryGui.instance.Hide();
+            MessageHud.instance.gameObject.SetActive(true);
+        }
+
+        static GameObject Put(string prefab, Vector3 at, Quaternion turn)
+        {
+            GameObject from = ZNetScene.instance.GetPrefab(prefab);
+            if (from == null) { Note("  no " + prefab); return null; }
+            return Object.Instantiate(from, at, turn);
+        }
+
+        static IEnumerator Room(Camera cam)
+        {
+            Player player = Player.m_localPlayer;
+            // up over the trees' feet: only the room is seen
+            Vector3 mid = player.transform.position + player.transform.forward * 14f;
+            Vector3 f = Vector3.forward, r = Vector3.right;
+            float top = float.MinValue;
+            for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++) top = Mathf.Max(top, Effects.OnGround(mid + r * x + f * z).y);
+            Vector3 o = new Vector3(mid.x, top + 0.4f, mid.z);
+            Quaternion q = Quaternion.identity;
+            foreach (Collider c in Physics.OverlapSphere(o + Vector3.up * 2f, 9f, LayerMask.GetMask("static_solid", "Default_small", "Default")))
+            {
+                ZNetView view = c.GetComponentInParent<ZNetView>();
+                if (view != null && view.IsValid() && (view.GetComponent<TreeBase>() != null || view.GetComponent<Destructible>() != null || view.GetComponent<Pickable>() != null)) { view.ClaimOwnership(); ZNetScene.instance.Destroy(view.gameObject); }
+            }
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) Put("wood_floor", o + r * 2f * x + f * 2f * z, q);
+            for (int x = -2; x <= 2; x++) for (int y = 0; y < 2; y++) Put("woodwall", o + r * 2f * x + f * 5f + Vector3.up * (1f + 2f * y), q);
+            for (int z = -2; z <= 2; z++) for (int y = 0; y < 2; y++) foreach (int s in new[] { -1, 1 }) Put("woodwall", o + r * 5f * s + f * 2f * z + Vector3.up * (1f + 2f * y), Quaternion.Euler(0f, 90f, 0f));
+            foreach (int s in new[] { -1, 1 }) for (int y = 0; y < 2; y++) Put("wood_pole2", o + r * 4.9f * s + f * 4.9f + Vector3.up * (1f + 2f * y), q);
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) Put("wood_floor", o + r * 2f * x + f * 2f * z + Vector3.up * 4.1f, q); // the ceiling: no sky, no rain
+            Put("rug_wolf", o + f * 1.4f + Vector3.up * 0.06f, Quaternion.Euler(0f, 90f, 0f));
+            foreach (int s in new[] { -1, 1 })
+            {
+                GameObject torch = Put("piece_groundtorch", o + r * 1.9f * s + f * 3.6f, q);
+                if (torch != null) torch.GetComponent<ZNetView>().GetZDO().Set(ZDOVars.s_fuel, 10f);
+                Put("piece_banner0" + (s < 0 ? "1" : "2"), o + r * 1.9f * s + f * 4.85f + Vector3.up * 3.6f, Quaternion.Euler(0f, 180f, 0f));
+            }
+            Put("piece_chest_wood", o - r * 3.7f + f * 4.2f, Quaternion.Euler(0f, 180f, 0f));
+            Put("piece_chair02", o + r * 3.6f + f * 3.4f, Quaternion.Euler(0f, 215f, 0f));
+            GameObject altar = Put(RuneAltar.PrefabName, o + f * 3.2f + Vector3.up * 0.02f, Quaternion.Euler(0f, 180f, 0f));
+            foreach (string id in new[] { "Tyr", "Hel", "Bragi", "Skadi" }) { StoneData.AddFound(player, id); StoneData.AddAwake(player, id); StoneData.AddBound(player, id); }
+            StoneData.OpenSlot2(player);
+            string[][] pairs = { new[] { "Tyr", "Hel" }, new[] { "Bragi", "Skadi" } };
+            GameCamera.instance.enabled = false;
+            Hud.instance.gameObject.SetActive(false);
+            MessageHud.instance.gameObject.SetActive(false);
+            Weather("Clear", 0.8f);
+            for (int k = 0; k < pairs.Length; k++)
+            {
+                StoneData.SetActive(player, Stone.Find(pairs[k][0]));
+                StoneData.SetActive2(player, Stone.Find(pairs[k][1]));
+                StoneEffects.Apply(player);
+                player.transform.position = o - f * 4.6f + Vector3.up * 0.2f;
+                yield return Wait(11f); // (the bowls look every ten seconds)
+                Vector3 a = altar.transform.position;
+                Vector3[] eyes = { new Vector3(-1.5f, 1.95f, -2.3f), new Vector3(1.6f, 1.9f, -2.2f), new Vector3(0f, 2.05f, -2.7f), new Vector3(-0.9f, 1.9f, -1.6f) };
+                for (int i = 0; i < eyes.Length; i++)
+                {
+                    cam.transform.SetPositionAndRotation(a + eyes[i], Quaternion.LookRotation(a + Vector3.up * 0.72f - (a + eyes[i])));
+                    yield return Wait(0.8f);
+                    yield return Picture("room_" + k + "_" + i);
+                }
+            }
+            MessageHud.instance.gameObject.SetActive(true);
+            Hud.instance.gameObject.SetActive(true);
+            GameCamera.instance.enabled = true;
+        }
+
+        // The altar in a house: on a wooden floor up on poles, on one on the ground, and on a stone floor. Beside them one
+        // that counts as stone, as before 1.2.0: that one must break, or the test shows nothing.
+        static IEnumerator House()
+        {
+            Player player = Player.m_localPlayer;
+            Midday();
+            Weather("Clear", 0.5f);
+            Vector3 mid = player.transform.position + player.transform.forward * 9f, right = player.transform.right, forward = player.transform.forward;
+            float top = float.MinValue;
+            for (int x = -10; x <= 10; x += 2) for (int z = -3; z <= 3; z += 2) top = Mathf.Max(top, Effects.OnGround(mid + right * x + forward * z).y);
+            Quaternion turn = Quaternion.LookRotation(forward);
+            string[] names = { "wooden floor on poles", "wooden floor low", "stone floor", "as stone, on wood on poles" };
+            GameObject[] altars = new GameObject[4];
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 at = mid + right * (i * 6f - 9f);
+                bool stone = i == 2;
+                float floor = i == 1 ? top + 0.2f : i == 2 ? top + 0.2f : top + 2.6f;
+                foreach (int x in new[] { -1, 1 })
+                    foreach (int z in new[] { -1, 1 })
+                    {
+                        Vector3 corner = at + right * x + forward * z;
+                        for (float y = floor - 1f; y > Effects.OnGround(corner).y - 1.5f; y -= stone ? 1f : 2f)
+                            Object.Instantiate(ZNetScene.instance.GetPrefab(stone ? "stone_wall_1x1" : "wood_pole2"), new Vector3(corner.x, stone ? y + 0.5f : y, corner.z), turn);
+                    }
+                foreach (int x in new[] { -1, 1 })
+                    foreach (int z in new[] { -1, 1 })
+                    {
+                        if (stone && (x < 0 || z < 0)) continue;
+                        Vector3 p = stone ? at : at + right * x + forward * z;
+                        Object.Instantiate(ZNetScene.instance.GetPrefab(stone ? "stone_floor_2x2" : "wood_floor"), new Vector3(p.x, floor, p.z), turn);
+                    }
+                yield return Wait(0.3f);
+                RaycastHit hit;
+                float y0 = Physics.Raycast(new Vector3(at.x, floor + 3f, at.z), Vector3.down, out hit, 6f, LayerMask.GetMask("piece", "static_solid", "Default", "terrain")) ? hit.point.y : floor;
+                altars[i] = Object.Instantiate(ZNetScene.instance.GetPrefab(RuneAltar.PrefabName), new Vector3(at.x, y0, at.z), turn);
+                if (i == 3) altars[i].GetComponent<WearNTear>().m_materialType = WearNTear.MaterialType.Stone;
+                Note("  " + names[i] + ": altar " + (y0 - top).ToString("F2") + " m over the ground");
+            }
+            Camera cam = Utils.GetMainCamera();
+            GameCamera.instance.enabled = false;
+            Hud.instance.gameObject.SetActive(false);
+            float until = Time.realtimeSinceStartup + 150f, first = Time.realtimeSinceStartup;
+            while (altars[3] != null && Time.realtimeSinceStartup < until) yield return Wait(1f);
+            Note("  the one counted as stone broke after " + (Time.realtimeSinceStartup - first).ToString("F0") + " s");
+            Check("one that counts as stone breaks on wood", altars[3] == null);
+            yield return Wait(45f);
+            for (int i = 0; i < 3; i++)
+            {
+                WearNTear wear = altars[i] != null ? altars[i].GetComponent<WearNTear>() : null;
+                Check("the altar stands on the " + names[i], wear != null && wear.GetHealthPercentage() > 0.99f, wear == null ? "gone" : "support " + Traverse.Create(wear).Field("m_support").GetValue<float>().ToString("F0") + ", health " + wear.GetHealthPercentage().ToString("F2"));
+                if (wear == null) continue;
+                Vector3 g = altars[i].transform.position;
+                foreach (bool below in new[] { false, true })
+                {
+                    if (below && i != 0) continue;
+                    Vector3 from = g - forward * (below ? 4f : 3.2f) + right * 0.8f + Vector3.up * (below ? -2f : 1.9f);
+                    cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(g + Vector3.up * (below ? 0f : 0.6f) - from));
+                    yield return Wait(0.6f);
+                    yield return Picture("house_" + i + (below ? "_below" : ""));
+                }
+            }
+            // the floor taken away: it falls, as furniture does
+            foreach (WearNTear w in Object.FindObjectsByType<WearNTear>(FindObjectsSortMode.None))
+                if (w != null && altars[0] != null && w.gameObject != altars[0] && w.name.StartsWith("wood_") && Utils.DistanceXZ(w.transform.position, altars[0].transform.position) < 2.5f) w.Remove();
+            yield return Wait(60f);
+            Check("it falls when its floor is gone", altars[0] == null);
             Weather("", 0.5f);
         }
 

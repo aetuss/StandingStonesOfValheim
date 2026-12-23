@@ -73,7 +73,10 @@ namespace StandingStonesOfValheim
             piece.m_description = Token + "_desc";
             piece.m_icon = Runes.Icon(Rune.Ansuz, new Color(0.75f, 0.85f, 1f), "Altar");
             WearNTear wear = go.AddComponent<WearNTear>();
-            wear.m_materialType = WearNTear.MaterialType.Stone;
+            // For what holds it up it counts as wood, as the game's furniture does: stone needs stone or the ground
+            // under it, and the altar broke on every wooden floor.
+            wear.m_materialType = WearNTear.MaterialType.Wood;
+            wear.m_burnable = false; // (stone all the same: cinders and fire don't take to it)
             wear.m_health = 1500f;
             wear.m_noRoofWear = true;
             wear.m_noSupportWear = true;

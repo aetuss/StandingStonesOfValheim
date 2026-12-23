@@ -13,6 +13,7 @@
 - Performance has been improved.
 - Eir's faster regeneration now adds up with Rested the way the game's own bonuses do.
 - Fixed: kills by your summons, and enemies finished by burning or poison, didn't count as yours for Freyja's blessing.
+- Fixed: the rune altar broke when built on a wooden floor.
 - Fixed: with ZenPlayer, Hel's mark stayed after you emptied your grave.
 - Fixed: stones never came back to a world that had been played without the mod for a while.
 - Settings (F1) now say whose they are and when a change counts.

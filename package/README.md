@@ -4,11 +4,11 @@ Twenty carved stones of the Norse gods stand hidden in the wilds. Find one, pass
 
 [![Join us on Discord](https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/DmzA5TBFzJ)
 
-| ![Tyr's carved stone in the Meadows](https://raw.githubusercontent.com/aetuss/StandingStonesOfValheim/main/docs/screenshots/tyr-stone.jpg) | ![Heimdall's stone at night, a torch burning on each side](https://raw.githubusercontent.com/aetuss/StandingStonesOfValheim/main/docs/screenshots/heimdall-stone.jpg) |
+| ![Tyr's carved stone among the trees of the Meadows](https://raw.githubusercontent.com/aetuss/StandingStonesOfValheim/main/docs/screenshots/tyr-stone.jpg) | ![Heimdall's stone in the snow at night, a torch burning on each side](https://raw.githubusercontent.com/aetuss/StandingStonesOfValheim/main/docs/screenshots/heimdall-stone.jpg) |
 |---|---|
 | *Tyr's stone in the Meadows* | *Heimdall's watch fires in the Mountains* |
-| ![A rune altar with both of its bowls filled](https://raw.githubusercontent.com/aetuss/StandingStonesOfValheim/main/docs/screenshots/rune-altar.jpg) | ![Lightning strikes in front of Thor's stone](https://raw.githubusercontent.com/aetuss/StandingStonesOfValheim/main/docs/screenshots/thor-chosen.jpg) |
-| *The rune altar, for your home* | *Thor answers when you choose his stone* |
+| ![A Viking at a rune altar beside a house, both of its bowls filled](https://raw.githubusercontent.com/aetuss/StandingStonesOfValheim/main/docs/screenshots/rune-altar.jpg) | ![Thor's stone among the birches of the Plains, his hammer before it](https://raw.githubusercontent.com/aetuss/StandingStonesOfValheim/main/docs/screenshots/thor-stone.jpg) |
+| *The rune altar, for your home* | *Thor's stone and hammer in the Plains* |
 
 ## At a glance
 
@@ -30,9 +30,9 @@ Twenty carved stones of the Norse gods stand hidden in the wilds. Find one, pass
 
 What you've found, bound and chosen belongs to your character and goes with you to other worlds.
 
-| ![Loki's stone in the Ashlands, chains lying before it](https://raw.githubusercontent.com/aetuss/StandingStonesOfValheim/main/docs/screenshots/loki-stone.jpg) | ![Idun's stone among her berry bushes](https://raw.githubusercontent.com/aetuss/StandingStonesOfValheim/main/docs/screenshots/idun-stone.jpg) |
+| ![Loki's stone under the red sky of the Ashlands](https://raw.githubusercontent.com/aetuss/StandingStonesOfValheim/main/docs/screenshots/loki-stone.jpg) | ![Idun's stone among her berry bushes](https://raw.githubusercontent.com/aetuss/StandingStonesOfValheim/main/docs/screenshots/idun-stone.jpg) |
 |---|---|
-| *Loki's stone and his chains in the Ashlands* | *Idun's garden in the Black Forest* |
+| *Loki's stone in the Ashlands* | *Idun's garden in the Black Forest* |
 
 ## The stones
 
