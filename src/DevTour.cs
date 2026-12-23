@@ -846,6 +846,7 @@ namespace StandingStonesOfValheim
         static IEnumerator Windows()
         {
             Player player = Player.m_localPlayer;
+            yield return Room(Utils.GetMainCamera());
             Localization.instance.SetupLanguage("English");
             yield return Wait(1f);
             MessageHud.instance.gameObject.SetActive(false);
@@ -889,11 +890,11 @@ namespace StandingStonesOfValheim
         {
             Player player = Player.m_localPlayer;
             // up over the trees' feet: only the room is seen
-            Vector3 mid = player.transform.position + player.transform.forward * 14f;
+            Vector3 mid = player.transform.position + player.transform.right * 24f;
             Vector3 f = Vector3.forward, r = Vector3.right;
             float top = float.MinValue;
             for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++) top = Mathf.Max(top, Effects.OnGround(mid + r * x + f * z).y);
-            Vector3 o = new Vector3(mid.x, top + 0.4f, mid.z);
+            Vector3 o = new Vector3(mid.x, top + 1.3f, mid.z); // (over the grass)
             Quaternion q = Quaternion.identity;
             foreach (Collider c in Physics.OverlapSphere(o + Vector3.up * 2f, 9f, LayerMask.GetMask("static_solid", "Default_small", "Default")))
             {
@@ -905,19 +906,22 @@ namespace StandingStonesOfValheim
             for (int z = -2; z <= 2; z++) for (int y = 0; y < 2; y++) foreach (int s in new[] { -1, 1 }) Put("woodwall", o + r * 5f * s + f * 2f * z + Vector3.up * (1f + 2f * y), Quaternion.Euler(0f, 90f, 0f));
             foreach (int s in new[] { -1, 1 }) for (int y = 0; y < 2; y++) Put("wood_pole2", o + r * 4.9f * s + f * 4.9f + Vector3.up * (1f + 2f * y), q);
             for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) Put("wood_floor", o + r * 2f * x + f * 2f * z + Vector3.up * 4.1f, q); // the ceiling: no sky, no rain
-            Put("rug_wolf", o + f * 1.4f + Vector3.up * 0.06f, Quaternion.Euler(0f, 90f, 0f));
             foreach (int s in new[] { -1, 1 })
             {
-                GameObject torch = Put("piece_groundtorch", o + r * 1.9f * s + f * 3.6f, q);
-                if (torch != null) torch.GetComponent<ZNetView>().GetZDO().Set(ZDOVars.s_fuel, 10f);
+                // (two in the picture beside the altar, two behind the one who looks: its front is lit)
+                foreach (Vector3 place in new[] { r * 2.2f * s + f * 2.7f, r * 1.7f * s - f * 0.6f })
+                {
+                    GameObject torch = Put("piece_groundtorch", o + place, q);
+                    if (torch != null) torch.GetComponent<ZNetView>().GetZDO().Set(ZDOVars.s_fuel, 10f);
+                }
                 Put("piece_banner0" + (s < 0 ? "1" : "2"), o + r * 1.9f * s + f * 4.85f + Vector3.up * 3.6f, Quaternion.Euler(0f, 180f, 0f));
             }
             Put("piece_chest_wood", o - r * 3.7f + f * 4.2f, Quaternion.Euler(0f, 180f, 0f));
             Put("piece_chair02", o + r * 3.6f + f * 3.4f, Quaternion.Euler(0f, 215f, 0f));
             GameObject altar = Put(RuneAltar.PrefabName, o + f * 3.2f + Vector3.up * 0.02f, Quaternion.Euler(0f, 180f, 0f));
-            foreach (string id in new[] { "Tyr", "Hel", "Bragi", "Skadi" }) { StoneData.AddFound(player, id); StoneData.AddAwake(player, id); StoneData.AddBound(player, id); }
+            foreach (string id in new[] { "Tyr", "Hel", "Njord", "Ullr" }) { StoneData.AddFound(player, id); StoneData.AddAwake(player, id); StoneData.AddBound(player, id); }
             StoneData.OpenSlot2(player);
-            string[][] pairs = { new[] { "Tyr", "Hel" }, new[] { "Bragi", "Skadi" } };
+            string[][] pairs = { new[] { "Tyr", "Hel" }, new[] { "Njord", "Ullr" } };
             GameCamera.instance.enabled = false;
             Hud.instance.gameObject.SetActive(false);
             MessageHud.instance.gameObject.SetActive(false);
@@ -930,7 +934,7 @@ namespace StandingStonesOfValheim
                 player.transform.position = o - f * 4.6f + Vector3.up * 0.2f;
                 yield return Wait(11f); // (the bowls look every ten seconds)
                 Vector3 a = altar.transform.position;
-                Vector3[] eyes = { new Vector3(-1.5f, 1.95f, -2.3f), new Vector3(1.6f, 1.9f, -2.2f), new Vector3(0f, 2.05f, -2.7f), new Vector3(-0.9f, 1.9f, -1.6f) };
+                Vector3[] eyes = { new Vector3(-1.5f, 1.95f, -2.3f), new Vector3(1.6f, 1.9f, -2.2f), new Vector3(0f, 2.05f, -2.4f), new Vector3(-0.95f, 1.85f, -1.75f), new Vector3(1.0f, 1.8f, -1.8f) };
                 for (int i = 0; i < eyes.Length; i++)
                 {
                     cam.transform.SetPositionAndRotation(a + eyes[i], Quaternion.LookRotation(a + Vector3.up * 0.72f - (a + eyes[i])));
