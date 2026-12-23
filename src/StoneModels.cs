@@ -41,31 +41,51 @@ namespace StandingStonesOfValheim
         static AssetBundle bundle;
         static bool tried;
 
+        static AssetBundleCreateRequest reading;
+        static byte[] packed;
+
+        // Unpacking the models takes the better part of a second: begun as soon as the mod starts, on the game's own
+        // loading threads, while the game loads its own things. Whoever asks for them first waits for what's left of it.
+        internal static void Begin()
+        {
+            // Read whole into memory: a compressed bundle opened on the dll's own stream would be read from it
+            // later, when the stream is gone.
+            try
+            {
+                using (System.IO.Stream stream = typeof(StoneModels).Assembly.GetManifestResourceStream("SSoV.Models.ssov_models"))
+                {
+                    if (stream == null) return;
+                    byte[] data = new byte[stream.Length];
+                    int read = 0;
+                    while (read < data.Length)
+                    {
+                        int n = stream.Read(data, read, data.Length - read);
+                        if (n <= 0) break;
+                        read += n;
+                    }
+                    if (read != data.Length) return;
+                    packed = data; // (held until it's read)
+                    reading = AssetBundle.LoadFromMemoryAsync(data);
+                }
+            }
+            catch (System.Exception e) { NotLoaded(e); }
+        }
+
+        static void NotLoaded(System.Exception e)
+        {
+            Plugin.Log.LogWarning("The stones' models couldn't be loaded (they keep the game's look): " + e.Message);
+        }
+
         static AssetBundle Bundle
         {
             get
             {
                 if (tried) return bundle;
                 tried = true;
-                // Read whole into memory: a compressed bundle opened on the dll's own stream would be read from it
-                // later, when the stream is gone.
-                try
-                {
-                    using (System.IO.Stream stream = typeof(StoneModels).Assembly.GetManifestResourceStream("SSoV.Models.ssov_models"))
-                    {
-                        if (stream == null) return null;
-                        byte[] data = new byte[stream.Length];
-                        int read = 0;
-                        while (read < data.Length)
-                        {
-                            int n = stream.Read(data, read, data.Length - read);
-                            if (n <= 0) break;
-                            read += n;
-                        }
-                        if (read == data.Length) bundle = AssetBundle.LoadFromMemory(data);
-                    }
-                }
-                catch (System.Exception e) { Plugin.Log.LogWarning("The stones' models couldn't be loaded (they keep the game's look): " + e.Message); }
+                try { if (reading != null) bundle = reading.assetBundle; }
+                catch (System.Exception e) { NotLoaded(e); }
+                reading = null;
+                packed = null;
                 return bundle;
             }
         }

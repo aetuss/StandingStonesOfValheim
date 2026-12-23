@@ -46,6 +46,7 @@ namespace StandingStonesOfValheim
         {
             Log = Logger;
             Instance = this;
+            StoneModels.Begin();
 
             CopiesPerStone = Config.Bind("1 - World generation", "CopiesPerStone", 3,
                 new ConfigDescription("How many of each god's stone a world has. The game tries this many when a world is made; in an older world the missing ones are added once (see PlaceInExistingWorlds). A copy that finds no good spot is left out." + ServerPlacing,
