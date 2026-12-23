@@ -24,9 +24,13 @@ namespace StandingStonesOfValheim
             return player != null && player.m_customData.TryGetValue(key, out value) ? value : "";
         }
 
+        // Goes up with every change, for what only has to look when something changed (AltarBowls).
+        internal static int Changes { get; private set; }
+
         static void Set(Player player, string key, string value)
         {
             if (player == null) return;
+            Changes++;
             if (string.IsNullOrEmpty(value)) player.m_customData.Remove(key);
             else player.m_customData[key] = value;
         }
@@ -175,6 +179,7 @@ namespace StandingStonesOfValheim
             List<string> keys = new List<string>();
             foreach (string key in player.m_customData.Keys)
                 if (key.StartsWith(RunesKey)) keys.Add(key);
+            Changes++;
             foreach (string key in keys) player.m_customData.Remove(key);
         }
 
@@ -228,6 +233,7 @@ namespace StandingStonesOfValheim
             List<string> keys = new List<string>();
             foreach (string key in player.m_customData.Keys)
                 if (key.StartsWith("SSoV_", System.StringComparison.Ordinal)) keys.Add(key);
+            Changes++;
             foreach (string key in keys) player.m_customData.Remove(key);
             Set(player, TrialsSinceKey, "1"); // a fresh start: stones found from now on have their trials
         }

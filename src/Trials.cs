@@ -444,9 +444,11 @@ namespace StandingStonesOfValheim
             {
                 __state = new Before();
                 __state.Time = ___m_backstabTime;
-                if (hit == null || hit.m_backstabBonus <= 1f || Time.time - ___m_backstabTime <= 300f || !(hit.GetAttacker() is Player)) return;
-                BaseAI ai = __instance.GetBaseAI();
-                __state.Unseen = ai != null && !ai.IsAlerted();
+                if (hit == null || Time.time - ___m_backstabTime <= 300f) return;
+                Player by = hit.GetAttacker() as Player;
+                // (that mod takes the bonus off the weapons themselves; elsewhere a weapon without one can't sneak attack)
+                if (by == null || hit.m_skill == Skills.SkillType.None || (hit.m_backstabBonus <= 1f && !PovSupport.NoSneakBonus)) return;
+                __state.Unseen = PovSupport.Unseen(__instance, by);
                 __state.Health = __instance.GetHealth();
             }
 

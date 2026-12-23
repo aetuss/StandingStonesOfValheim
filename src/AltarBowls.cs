@@ -14,7 +14,11 @@ namespace StandingStonesOfValheim
         const float Across = 0.331f, Rim = 1.112f, Deep = 0.125f, Radius = 0.26f;
 
         string shown = "";
-        float next;
+        const float Seen = 70f, Gone = 76f; // from this far the things in it are a few pixels, down behind its rim
+        float next, fresh;
+        int read = -1;
+        Player whose;
+        bool hidden;
         ZNetView view;
         readonly GameObject[] filled = new GameObject[2];
 
@@ -27,10 +31,28 @@ namespace StandingStonesOfValheim
             Player player = Player.m_localPlayer;
             // (not on the hammer's ghost, nor for no one)
             if (player == null || view == null || view.GetZDO() == null || !Runes.CanDraw) return;
-            if ((player.transform.position - transform.position).sqrMagnitude > 60f * 60f) return;
+            float far = FarAway.From(transform.position);
+            if (hidden ? far > Seen : far > Gone)
+            {
+                Hide(true);
+                return;
+            }
+            Hide(false);
+            // Only when the character's stones changed (or now and then, for a changed setting).
+            if (read == StoneData.Changes && whose == player && Time.time < fresh) return;
+            read = StoneData.Changes;
+            whose = player;
+            fresh = Time.time + 10f;
             Stone first, second;
             Of(player, out first, out second);
             Show(first, second);
+        }
+
+        void Hide(bool hide)
+        {
+            if (hide == hidden) return;
+            hidden = hide;
+            foreach (GameObject bowl in filled) if (bowl != null) bowl.SetActive(!hide);
         }
 
         // Whose things are in the bowls: the chosen stones', if they're bound here. A stone bound and not chosen yet
@@ -91,9 +113,9 @@ namespace StandingStonesOfValheim
                 case "Heimdall": Heap(t, 8, 0.24f, 5, "Crystal"); break;
                 case "Thor": Heap(t, 4, 0.24f, 4, "Thunderstone"); break;
                 case "Baldr": Heap(t, 14, 0.22f, 7, "Dandelion"); break;
-                case "Hermod": Heap(t, 9, 0.20f, 6, "Coins"); break;
+                case "Hermod": Heap(t, 6, 0.25f, 5, "Coins"); Gild(bowl); break;
                 case "Vidarr": Heap(t, 7, 0.30f, 4, "LeatherScraps"); break;
-                case "Odin": Heap(t, 2, 0.46f, 2, "Feathers"); break;
+                case "Odin": Heap(t, 2, 0.30f, 2, "Feathers"); Upright(t, 180f, 0f, 0.40f, "HelmetOdin"); break;
                 case "Freyja": Heap(t, 11, 0.14f, 6, "Amber", "AmberPearl", "Ruby"); break;
                 case "Loki": Heap(t, 2, 0.44f, 1, "KnifeBlackMetal", "KnifeCopper"); break;
                 case "Sigyn": Heap(t, 3, 0.42f, 1, "Chain"); break;
@@ -144,6 +166,27 @@ namespace StandingStonesOfValheim
             go.transform.localPosition = Vector3.up * (Floor(0f) + 0.02f - sink) - foot;
         }
 
+        static readonly Dictionary<Material, Material> gilt = new Dictionary<Material, Material>();
+
+        // The game's coins mirror what's around them, and out in the green they looked like moss: gold here.
+        static void Gild(GameObject bowl)
+        {
+            foreach (MeshRenderer r in bowl.GetComponentsInChildren<MeshRenderer>())
+            {
+                Material own = r.sharedMaterial, gold;
+                if (own == null) continue;
+                if (!gilt.TryGetValue(own, out gold) || gold == null)
+                {
+                    gold = new Material(own);
+                    gold.name = own.name + "_SSoV";
+                    if (gold.HasProperty("_Metallic")) gold.SetFloat("_Metallic", 0.5f);
+                    if (gold.HasProperty("_Color")) gold.SetColor("_Color", new Color(0.80f, 0.47f, 0.10f));
+                    gilt[own] = gold;
+                }
+                r.sharedMaterial = gold;
+            }
+        }
+
         static Mesh disc;
         static Material water;
 
@@ -179,8 +222,8 @@ namespace StandingStonesOfValheim
             if (water == null) water = StoneModels.Water();
             GameObject go = new GameObject("water");
             go.transform.SetParent(bowl, false);
-            go.transform.localPosition = Vector3.up * (Rim - 0.03f);
-            go.transform.localScale = new Vector3(Radius * 0.9f, 1f, Radius * 0.9f);
+            go.transform.localPosition = Vector3.up * (Rim - 0.05f);
+            go.transform.localScale = new Vector3(Radius * 0.84f, 1f, Radius * 0.84f);
             go.AddComponent<MeshFilter>().sharedMesh = disc;
             go.AddComponent<MeshRenderer>().sharedMaterial = water;
         }

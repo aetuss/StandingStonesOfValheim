@@ -543,7 +543,7 @@ class Stone:
         gx[:, 1:-1] = (full[:, 2:] - full[:, :-2]) * 0.5 * self.ppm
         gy[1:-1] = (full[2:] - full[:-2]) * 0.5 * self.ppm
         for g in (gx, gy):
-            np.clip(g, -1.6, 1.6, out=g)
+            g[:] = 0.8 * np.tanh(g / 0.8)      # (steeper, a carved edge caught the sun even on the shaded side, and ran in ink-blue in it)
             g[:, [MARGIN - 1, MARGIN, MARGIN + W - 1, MARGIN + W]] = 0
         nz = 1 / np.sqrt(1 + gx * gx + gy * gy)
         im.save(os.path.join(folder, self.name + "_bump.png"), np.stack([-gx * nz, gy * nz, nz], 2) * 0.5 + 0.5)

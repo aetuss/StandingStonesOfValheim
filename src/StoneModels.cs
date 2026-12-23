@@ -163,7 +163,7 @@ namespace StandingStonesOfValheim
             m.name = "SSoV_water";
             Dress(m, Texture2D.whiteTexture, null);
             m.DisableKeyword("_NORMALMAP");
-            if (m.HasProperty("_Color")) m.SetColor("_Color", new Color(0.13f, 0.33f, 0.40f));
+            if (m.HasProperty("_Color")) m.SetColor("_Color", new Color(0.08f, 0.25f, 0.31f));
             if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.92f);
             return m;
         }

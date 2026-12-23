@@ -74,7 +74,8 @@ namespace StandingStonesOfValheim
             }
         }
 
-        // Everything taken out of your own grave at once, or the grave empty (when the game gives its boost; a mod
+        // Everything taken out of your own grave at once (not when some of it didn't fit and stayed there), or the grave
+        // empty (when the game gives its boost; a mod
         // like ZenPlayer may take that away, and the mark stayed on).
         [HarmonyPatch(typeof(TombStone), "OnTakeAllSuccess")]
         static class TakenPatch
@@ -83,7 +84,10 @@ namespace StandingStonesOfValheim
 
             static void Postfix(TombStone __instance)
             {
-                if (Player.m_localPlayer != null && isOwner != null && (bool)isOwner.Invoke(__instance, null)) Lift(Player.m_localPlayer);
+                if (Player.m_localPlayer == null || isOwner == null || !(bool)isOwner.Invoke(__instance, null)) return;
+                Container grave = __instance.GetComponent<Container>();
+                if (grave != null && grave.GetInventory() != null && grave.GetInventory().NrOfItems() > 0) return;
+                Lift(Player.m_localPlayer);
             }
         }
 

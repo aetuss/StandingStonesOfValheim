@@ -77,6 +77,9 @@ namespace StandingStonesOfValheim
             deep = stone.Biome == Heightmap.Biome.Mountain || stone.Biome == Heightmap.Biome.AshLands;
             Props(stone);
             Ring(stone);
+            GameObject things = new GameObject("SSoV_Things");
+            things.transform.SetParent(root.transform, false);
+            things.AddComponent<StoneThings>();
             Level(stone);
 
             LocationConfig config = new LocationConfig();
@@ -88,7 +91,7 @@ namespace StandingStonesOfValheim
             config.ClearArea = true;
             config.RandomRotation = true;
             config.MinTerrainDelta = 0f;
-            config.MaxTerrainDelta = stone.Biome == Heightmap.Biome.Mountain ? 2.5f : 1.8f; // (on a steeper place it stood in a pit)
+            config.MaxTerrainDelta = ExistingWorlds.MaxSlope(stone);
             // Altitude is above the sea. The shore stone stands just above the waves; the swamp is low.
             config.MinAltitude = stone.Coast ? 0.6f : stone.Biome == Heightmap.Biome.Swamp ? 0.1f : 1f;
             config.MaxAltitude = stone.Coast ? 4f : 1000f;
@@ -242,7 +245,7 @@ namespace StandingStonesOfValheim
             {
                 case "Tyr": // the god of oaths and war, and the wolf's bond
                     Prop("ShieldBanded", -0.6f, 0.95f, front, 25f, -1.15f, Rest.Face);
-                    Prop("SwordIron", -0.6f, 0.95f, front, 68f, -1.1f, Rest.Lying, 0.13f);
+                    Prop("SwordIron", -0.6f, 0.95f, front, 68f, -1.3f, Rest.Lying, 0.13f);
                     Prop("Chain", 0.6f, 0.85f, front, 70f, 1f, Rest.Lying);
                     Prop("Chain", 1.05f, 1.15f, front, 15f, 1f, Rest.Lying);
                     Prop("SpearFlint", 0.1f, 1f, back, 97f, -0.9f, Rest.Lying);
@@ -267,7 +270,7 @@ namespace StandingStonesOfValheim
                     Prop("Fish1", -0.5f, 0.9f, front, 0f, -0.8f, Rest.Lying);
                     Prop("Fish1", -0.05f, 0.95f, front, -10f, -0.85f, Rest.Lying);
                     Prop("SpearChitin", 0.95f, 1f, front, 62f, -0.75f, Rest.Lying);
-                    Prop("TrophySerpent", 0f, 1.3f, back, 180f, 1.6f, Rest.Bottom);
+                    Prop("TrophySerpent", -2f, 0.9f, back, 205f, 1.5f, Rest.Bottom);
                     break;
                 case "Freyr": // fields, and his boar
                     Prop("Pickable_Barley_Wild", -1.75f, 0.8f, front, 0f, -1f, Rest.Pivot);
@@ -302,8 +305,8 @@ namespace StandingStonesOfValheim
                     for (int i = 0; i < 5; i++) Prop("Pickable_Dandelion", -1.1f + 0.55f * i, 0.85f + 0.3f * (i % 2), back, 73f * i, -1.15f, Rest.Pivot);
                     break;
                 case "Skadi": // the huntress of the snows
-                    Prop("rug_wolf", 0f, 1.3f, front, 90f, 2.3f, Rest.Bottom, 0.03f);
-                    Prop("SpearWolfFang", 0.1f, 1.25f, front, 78f, -0.8f, Rest.Lying, 0.1f);
+                    Prop("rug_wolf", 0f, 1.3f, front, 90f, 2.3f, Rest.Bottom, 0.07f);
+                    Prop("SpearWolfFang", 0.1f, 1.25f, front, 78f, -0.8f, Rest.Lying, 0.14f);
                     Prop("BowHuntsman", 0.4f, 0.9f, back, 85f, -0.75f, Rest.Lying);
                     Prop("ArrowFrost", -0.8f, 0.8f, back, 78f, -0.6f, Rest.Lying);
                     Prop("ArrowFrost", -0.8f, 1f, back, 92f, -0.6f, Rest.Lying);
@@ -329,12 +332,11 @@ namespace StandingStonesOfValheim
                     }
                     for (int i = 0; i < 3; i++) Prop("Pickable_Dandelion", -0.8f + 0.8f * i, 0.9f + 0.25f * (i % 2), back, 95f * i, -1.2f, Rest.Pivot);
                     break;
-                case "Odin": // his spear, his ravens' feathers, and the well he paid an eye for
-                    Prop("SpearSplitner", 0.3f, 0.85f, front, 84f, -0.7f, Rest.Lying);
-                    Prop("TankardOdin", -0.8f, 1.2f, front, 60f, -1.4f, Rest.Lying);
+                case "Odin": // his spear and horn, his ravens' feathers, and the hood he wanders in
+                    Prop("SpearSplitner", 0.3f, 0.85f, front, 84f, -0.8f, Rest.Lying);
+                    Prop("TankardOdin", -0.85f, 1.3f, front, 60f, -1.9f, Rest.Lying);
                     Prop("Feathers", 0.7f, 1.35f, front, 30f, -0.6f, Rest.Bottom);
-                    Prop("Eitr", -0.45f, 0.8f, back, 0f, -1.5f, Rest.Bottom);
-                    Prop("Eitr", -0.1f, 1.05f, back, 0f, -1.1f, Rest.Bottom);
+                    Prop("HelmetOdin", -0.45f, 0.95f, back, 160f, -1.2f, Rest.Bottom);
                     Prop("Feathers", 0.7f, 0.95f, back, 140f, -0.6f, Rest.Bottom);
                     break;
                 case "Freyja": // gold and amber, her tears, and her falcon's feathers
@@ -360,7 +362,7 @@ namespace StandingStonesOfValheim
                     Prop("AxeJotunBane", 0.55f, 0.85f, front, 60f, -1.3f, Rest.Lying);
                     Prop("AxeBerzerkr", -0.6f, 0.9f, front, 20f, -1.1f, Rest.Lying);
                     Prop("LeatherScraps", 1.25f, 1.1f, front, 0f, -0.8f, Rest.Bottom);
-                    Prop("TrophyFenring", 0.3f, 1f, back, 95f, -0.8f, Rest.Lying);
+                    Prop("LeatherScraps", 0.35f, 1.05f, back, 150f, -0.95f, Rest.Bottom);
                     Prop("LeatherScraps", -0.9f, 0.9f, back, 70f, -0.8f, Rest.Bottom);
                     break;
                 case "Idun": // the keeper of the apples of youth: her garden of berry bushes
@@ -459,6 +461,7 @@ namespace StandingStonesOfValheim
             SettleOnGround settle = go.AddComponent<SettleOnGround>();
             settle.m_sink = sink;
             settle.m_byPivot = rest == Rest.Pivot;
+            settle.m_low = Lowest(go);
             Plugin.Debug("  " + go.name + " " + rest + ", size " + b.size.ToString("F2") + " at " + x.ToString("F2") + ", " + z.ToString("F2"));
         }
 
@@ -671,6 +674,25 @@ namespace StandingStonesOfValheim
             go.transform.localPosition = new Vector3(p.x + pos.x - b.center.x, p.y + pos.y - b.min.y, p.z + pos.z - b.center.z);
         }
 
+        // A thing's lowest point, in its own frame. (The stone is only ever turned about the upright, so it stays the
+        // lowest: worked out once here, not from every point of every mesh each time a stone loads.)
+        static Vector3 Lowest(GameObject go)
+        {
+            Vector3 low = new Vector3(0f, float.MaxValue, 0f);
+            foreach (MeshFilter filter in go.GetComponentsInChildren<MeshFilter>(true))
+            {
+                Renderer drawn = filter.GetComponent<Renderer>();
+                if (filter.sharedMesh == null || drawn == null || !drawn.enabled || !ActiveBelow(filter.transform, go.transform)) continue;
+                Matrix4x4 to = root.transform.worldToLocalMatrix * filter.transform.localToWorldMatrix;
+                foreach (Vector3 v in Still.Points(filter.sharedMesh))
+                {
+                    Vector3 p = to.MultiplyPoint3x4(v);
+                    if (p.y < low.y) low = p;
+                }
+            }
+            return low.y == float.MaxValue ? Vector3.zero : go.transform.InverseTransformPoint(root.transform.TransformPoint(low));
+        }
+
         // Bounds in the location's space of the meshes that would be visible (Renderer.bounds is empty while the location
         // container is inactive), by the meshes' own points where they can be read: a turned thing's box reaches
         // further than the thing, and put down by its box it hung in the air.
@@ -785,6 +807,7 @@ namespace StandingStonesOfValheim
     {
         public float m_sink;
         public bool m_byPivot;
+        public Vector3 m_low; // its lowest point, in its own frame
 
         System.Collections.IEnumerator Start()
         {
@@ -798,19 +821,7 @@ namespace StandingStonesOfValheim
                 yield break;
             }
             // Its lowest real point, and the ground right under that.
-            Vector3 low = new Vector3(0f, float.MaxValue, 0f);
-            foreach (MeshFilter filter in GetComponentsInChildren<MeshFilter>())
-            {
-                Renderer drawn = filter.GetComponent<Renderer>();
-                if (filter.sharedMesh == null || drawn == null || !drawn.enabled) continue;
-                Matrix4x4 to = filter.transform.localToWorldMatrix;
-                foreach (Vector3 v in Still.Points(filter.sharedMesh))
-                {
-                    Vector3 p = to.MultiplyPoint3x4(v);
-                    if (p.y < low.y) low = p;
-                }
-            }
-            if (low.y == float.MaxValue) yield break;
+            Vector3 low = transform.TransformPoint(m_low);
             if (Physics.Raycast(low + Vector3.up * 5f, Vector3.down, out ground, 15f, mask))
                 transform.position += Vector3.up * (ground.point.y - m_sink - low.y);
         }
@@ -831,6 +842,12 @@ namespace StandingStonesOfValheim
 
         float flareUntil;
 
+        // Far off the light fades out softly and is switched off: by day it only lifts a shaded face, by night it's a
+        // faint glow that carries further.
+        const float DayFrom = 60f, DayTo = 85f, NightFrom = 110f, NightTo = 135f;
+        float nextLook, near = 1f;
+        bool night;
+
         // A burst of the stone's light (chosen, found), day or night, fading back in a moment.
         internal void Flare()
         {
@@ -844,11 +861,17 @@ namespace StandingStonesOfValheim
         void Update()
         {
             if (lamp == null) return;
-            bool night = EnvMan.IsNight();
-            float target = night ? NightIntensity : DayIntensity;
+            if (Time.time >= nextLook)
+            {
+                nextLook = Time.time + 0.25f;
+                night = EnvMan.IsNight();
+                near = Mathf.InverseLerp(night ? NightTo : DayTo, night ? NightFrom : DayFrom, FarAway.From(transform.position));
+            }
+            if (near <= 0f && !lamp.enabled && Time.time >= flareUntil) return;
+            float target = (night ? NightIntensity : DayIntensity) * near;
             float speed = Time.time < flareUntil ? 2.5f : 0.3f;
             lamp.intensity = Mathf.MoveTowards(lamp.intensity, target, Time.deltaTime * speed);
-            if (Time.time >= flareUntil) lamp.color = Color.Lerp(lamp.color, night ? Color.Lerp(m_glow, Color.white, 0.55f) : Day, Time.deltaTime * 0.8f);
+            if (Time.time >= flareUntil) lamp.color = Color.Lerp(lamp.color, night ? Color.Lerp(m_glow, Color.white, 0.7f) : Day, Time.deltaTime * 0.8f);
             lamp.enabled = lamp.intensity > 0.01f;
         }
     }

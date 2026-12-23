@@ -413,13 +413,30 @@ namespace StandingStonesOfValheim
             Safe("sneak attack", () =>
             {
                 HitData stab = Blow(5f, Skills.SkillType.Knives, player, asleep.transform.position);
-                stab.m_backstabBonus = 3f;
+                stab.m_backstabBonus = PovSupport.NoSneakBonus ? 1f : 3f; // (as the weapons are there)
                 asleep.Damage(stab);
             });
             yield return Wait(1f);
             Note("  after: last sneak attack " + (asleep != null ? Traverse.Create(asleep).Field("m_backstabTime").GetValue<float>() : -1f) + ", health " + (asleep != null ? asleep.GetHealth() : -1f));
             Check("a sneak attack wakes Loki", StoneData.IsAwake(player, "Loki"));
             if (asleep != null) ZNetScene.instance.Destroy(asleep.gameObject);
+            if (PovSupport.NoSneakBonus)
+            {
+                float[] lost = new float[2];
+                for (int k = 0; k < 2; k++)
+                {
+                    Only(k == 0 ? "" : "Loki");
+                    Character calm = Spawn("Troll", 8f);
+                    yield return Wait(1f);
+                    float whole = calm.GetHealth();
+                    Safe("Loki's blow", () => calm.Damage(Blow(20f, Skills.SkillType.Knives, player, calm.transform.position)));
+                    yield return Wait(1f);
+                    lost[k] = whole - calm.GetHealth();
+                    ZNetScene.instance.Destroy(calm.gameObject);
+                }
+                Only("");
+                Gives("Loki, a blow unseen", lost[0], lost[1], lost[0] * 1.5f);
+            }
 
             GameObject beech = ZNetScene.instance.GetPrefab("Beech1");
             GameObject tree = Object.Instantiate(beech, Effects.OnGround(player.transform.position + player.transform.right * 9f), Quaternion.identity);
@@ -532,9 +549,11 @@ namespace StandingStonesOfValheim
             bool swift = ids[0] == "swift";
             string counts;
             Check("every stone in this world", Placed(out counts), counts);
-            foreach (string id in ids)
+            foreach (string word in ids)
             {
-                if (id == "quick" || id == "swift") continue; // (first word: by day only; or few pictures of many stones)
+                bool far = ids[0] == "far" || word.StartsWith("far:");
+                string id = word.StartsWith("far:") ? word.Substring(4) : word;
+                if (id == "quick" || id == "swift" || id == "far") continue; // (first word: by day only; or few pictures of many stones)
                 if (id == "altar") { yield return AltarLook(); continue; }
                 if (id.StartsWith("things:")) { yield return Things(id.Substring(7).Split(',')); continue; }
                 Stone stone = Stone.Find(id);
@@ -569,6 +588,7 @@ namespace StandingStonesOfValheim
                 GameCamera.instance.enabled = false;
                 if (Hud.instance != null) Hud.instance.gameObject.SetActive(false);
                 Vector3 f = -root.forward, r = root.right;
+                if (far) { yield return FarLook(id, root, cam, ground); continue; }
                 Weather("Clear", 0.5f);
                 yield return Wait(swift ? 5f : 15f);
                 if (swift)
@@ -702,6 +722,47 @@ namespace StandingStonesOfValheim
                 bool good = low < lift + 0.03f && inside == 0 && buried < all * 0.6f;
                 Check(id + "'s " + child.name, good, "lowest " + low.ToString("F2") + ", top " + top.ToString("F2") + ", buried " + (100 * buried / all) + "%, in the stone " + inside + "/" + all + ", at " + at.ToString("F1") + (real ? "" : " (by its box)"));
             }
+        }
+
+        // What's switched off far away, against the same view with everything drawn: a player mustn't see a difference.
+        static IEnumerator FarLook(string id, Transform root, Camera cam, Vector3 ground)
+        {
+            FarAway things = root.GetComponentInChildren<FarAway>();
+            Check(id + "'s things are watched", things != null, things != null ? things.Count() : "");
+            if (things == null) yield break;
+            StoneGlow[] glows = root.GetComponentsInChildren<StoneGlow>();
+            for (int night = 0; night < 2; night++)
+            {
+                Weather("Clear", night == 0 ? 0.5f : 0.99f);
+                yield return Wait(8f);
+                foreach (float d in new[] { 8f, 45f, 60f, 75f, 105f })
+                {
+                    Vector3 from = ground - root.forward * d + Vector3.up * (1.8f + d * 0.12f);
+                    float floor = Effects.OnGround(from).y + 1.5f;
+                    if (from.y < floor) from.y = floor;
+                    cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(ground + Vector3.up * 1.2f - from));
+                    float fov = cam.fieldOfView;
+                    things.enabled = true;
+                    yield return Wait(6f); // (the light's fade)
+                    int lit = 0;
+                    foreach (StoneGlow glow in glows) if (glow.GetComponent<Light>().enabled) lit++;
+                    Note("  " + id + (night == 0 ? " by day" : " at night") + ", " + d + " m: " + things.Count() + ", " + lit + " lights on");
+                    string name = id + (night == 0 ? "_day_" : "_night_") + d.ToString("000");
+                    cam.fieldOfView = d > 10f ? fov * 0.35f : fov; // (nearer than any player sees it)
+                    yield return Wait(0.5f);
+                    yield return Picture(name + "_a_now");
+                    things.enabled = false;
+                    things.Look(0f);
+                    foreach (StoneGlow glow in glows) { glow.enabled = false; Light l = glow.GetComponent<Light>(); l.enabled = true; l.intensity = night == 0 ? 1.15f : 1.6f; }
+                    yield return Wait(0.5f);
+                    yield return Picture(name + "_b_all");
+                    foreach (StoneGlow glow in glows) glow.enabled = true;
+                    things.enabled = true;
+                    cam.fieldOfView = fov;
+                }
+            }
+            Weather("", 0.5f);
+            GameCamera.instance.enabled = true;
         }
 
         // The altar as a player builds it: put down through the game's own placing, then looked at and used.
@@ -913,6 +974,29 @@ namespace StandingStonesOfValheim
             return t.Field("m_accumulator").GetValue<float>() + (t.Field("m_level").GetValue<float>() - 30f) * 1000f;
         }
 
+        // With Path of Valheiman the skills' growth is its tree's experience.
+        static System.Reflection.PropertyInfo treeXp;
+        static float TreeXp()
+        {
+            if (treeXp == null) treeXp = AccessTools.Property(AccessTools.TypeByName("Valheiman.Api.Progression"), "Xp");
+            return (float)treeXp.GetValue(null, null);
+        }
+
+        static float TreeGain(Skills.SkillType type)
+        {
+            float before = TreeXp();
+            Player.m_localPlayer.RaiseSkill(type, 1f);
+            return TreeXp() - before;
+        }
+
+        static float CraftGain(Skills.SkillType type)
+        {
+            System.Reflection.PropertyInfo total = AccessTools.Property(AccessTools.TypeByName("Valheiman.Api.Crafting"), "TotalXp");
+            double before = (double)total.GetValue(null, null);
+            for (int i = 0; i < 20; i++) Player.m_localPlayer.RaiseSkill(type, 1f);
+            return (float)((double)total.GetValue(null, null) - before);
+        }
+
         static float Attack(Skills.SkillType type)
         {
             HitData hit = Blow(100f, type, Player.m_localPlayer, Vector3.zero);
@@ -961,6 +1045,14 @@ namespace StandingStonesOfValheim
             Compare("Freyr", "farming's skill gain", () => RaiseOf(Skills.SkillType.Farming), v => v * 1.25f);
             Compare("Ullr", "bows' skill gain", () => RaiseOf(Skills.SkillType.Bows), v => v * 1.25f);
             Compare("Odin", "elemental magic's skill gain", () => RaiseOf(Skills.SkillType.ElementalMagic), v => v * 1.25f);
+            if (PovSupport.NoSneakBonus)
+            {
+                Compare("Tyr", "tree experience from swords", () => TreeGain(Skills.SkillType.Swords), v => v * 1.25f);
+                Compare("Ullr", "tree experience from bows", () => TreeGain(Skills.SkillType.Bows), v => v * 1.25f);
+                Compare("Odin", "tree experience from elemental magic", () => TreeGain(Skills.SkillType.ElementalMagic), v => v * 1.25f);
+                Compare("Freyr", "profession experience from woodcutting", () => CraftGain(Skills.SkillType.WoodCutting), v => v * 1.25f);
+                Compare("Freyr", "profession experience from farming", () => CraftGain(Skills.SkillType.Farming), v => v * 1.25f);
+            }
             Compare("Thor", "carry weight", player.GetMaxCarryWeight, v => v + 100f);
             Compare("Eir", "health regen", health, v => v + 0.5f);
             Compare("Idun", "stamina regen", stamina, v => v + 0.25f);

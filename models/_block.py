@@ -326,7 +326,7 @@ class Block:
         gy[1:-1] = (full[2:] - full[:-2]) * 0.5 * self.ppm
         near = im.grow(cut, 1.5)
         for g in (gx, gy):
-            np.clip(g, -1.6, 1.6, out=g)
+            g[:] = 0.8 * np.tanh(g / 0.8)
             g[near] = 0
         nz = 1 / np.sqrt(1 + gx * gx + gy * gy)
         im.save(os.path.join(folder, self.name + "_bump.png"), np.stack([-gx * nz, gy * nz, nz], 2) * 0.5 + 0.5)

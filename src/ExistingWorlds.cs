@@ -436,7 +436,8 @@ namespace StandingStonesOfValheim
             return false;
         }
 
-        const float MaxSlope = 2.5f; // metres up and down within 12 m, as the game asks of its locations
+        // Metres up and down within 12 m: as in a new world (StoneBuilder; on a steeper place it stood in a pit).
+        internal static float MaxSlope(Stone stone) { return stone.Biome == Heightmap.Biome.Mountain ? 2.5f : 1.8f; }
 
         static bool Suits(Stone stone, Vector3 p, List<Vector3> stones, out float height)
         {
@@ -475,7 +476,7 @@ namespace StandingStonesOfValheim
                     float h = world.GetHeight(p.x + Mathf.Sin(rad) * ring * 6f, p.z + Mathf.Cos(rad) * ring * 6f);
                     low = Mathf.Min(low, h);
                     high = Mathf.Max(high, h);
-                    if (high - low > MaxSlope) return No(Why.Slope);
+                    if (high - low > MaxSlope(stone)) return No(Why.Slope);
                 }
             if (LavaCheck.NearLava(p)) return No(Why.Lava);
             return true;
