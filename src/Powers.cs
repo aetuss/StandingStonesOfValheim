@@ -305,6 +305,7 @@ namespace StandingStonesOfValheim
             {
                 TrialEvents.RegisterRpcs();
                 Hints.RegisterRpcs();
+                OldFinds.RegisterRpcs();
                 Commands.RegisterRpcs();
             }
         }

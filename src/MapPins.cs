@@ -40,21 +40,36 @@ namespace StandingStonesOfValheim
                 pinnedList = null;
             }
 
+            OldFinds.Tick(player, map);
+
             // Stones near enough are seen.
-            string seen = StoneData.SeenHere(player);
             float reach = Plugin.MapPinDistance.Value;
             foreach (StandingStone stone in Loaded)
             {
                 if (stone == null || string.IsNullOrEmpty(stone.m_stoneId)) continue;
                 Vector3 p = stone.transform.position;
                 if (Vector3.Distance(p, player.transform.position) > reach) continue;
-                string key = Key(stone.m_stoneId, p);
-                if ((";" + seen + ";").Contains(";" + key + ";")) continue;
-                seen = seen.Length == 0 ? key : seen + ";" + key;
-                StoneData.SetSeenHere(player, seen);
-                Plugin.Debug("Map: " + stone.m_stoneId + "'s stone at " + p.ToString("F0") + " seen");
+                if (See(player, stone.m_stoneId, p)) Plugin.Debug("Map: " + stone.m_stoneId + "'s stone at " + p.ToString("F0") + " seen");
             }
+            string seen = StoneData.SeenHere(player);
             if (seen != pinnedList) Rebuild(map, seen);
+        }
+
+        // On this character's map from now on; false if it was already (the same stone, give or take a step).
+        internal static bool See(Player player, string id, Vector3 p)
+        {
+            string seen = StoneData.SeenHere(player);
+            string key = Key(id, p);
+            if ((";" + seen + ";").Contains(";" + key + ";")) return false;
+            foreach (string known in seen.Split(';'))
+            {
+                string[] parts = known.Split(':');
+                int x, z;
+                if (parts.Length == 3 && parts[0] == id && int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out x) &&
+                    int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out z) && Mathf.Abs(x - p.x) < 4f && Mathf.Abs(z - p.z) < 4f) return false;
+            }
+            StoneData.SetSeenHere(player, seen.Length == 0 ? key : seen + ";" + key);
+            return true;
         }
 
         // "Tyr:120:-340", whole metres: the same stone always gives the same key.

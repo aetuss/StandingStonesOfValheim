@@ -3,7 +3,7 @@
 - Every god has a carved stone of its own: twenty new models, with the god's own things laid out around each one.
 - The rune altar has its own model too, with two bowls. Bind a stone and a bowl fills with something of its god: wolf's teeth for Tyr, fish for Njord, a skull for Hel. The second bowl is for your second slot. Everyone sees their own.
 - Four new gods, twenty stones in all: Idun (Black Forest, stamina comes back faster), Mimir (Swamp, once a day your map opens around you), Hermod (Plains, once a day free and faster running) and Sigyn (Ashlands, resistant to fire). In existing worlds their stones are added the next time the world loads.
-- Stones on your map: like the game's traders, a stone you come near shows on your map with its rune in white.
+- Stones on your map: like the game's traders, a stone you come near shows on your map with its rune in white. Stones you found before this version go on the map by themselves, where your map is already open.
 - The daily power key (H) calls any power stone's power: Freyja's, Mimir's or Hermod's.
 - The gods' trials: the first touch of a stone gives you its god's trial (block 5 attacks for Tyr, a watch in the mountains at night for Heimdall, and so on). The stone sleeps until you pass it; stones you had already found are awake.
 - The second slot: bind 10 stones to your rune altar and beat Bonemass, and two stones of different kinds can guide you at once. The second one gives half of its benefits and its full cost. The altar has Slot 1 and Slot 2 buttons.

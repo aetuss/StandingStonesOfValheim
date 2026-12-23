@@ -101,8 +101,17 @@ namespace StandingStonesOfValheim
         {
             if (Get(player, TrialsSinceKey) == "1") return;
             foreach (string id in Found(player)) AddAwake(player, id);
+            Set(player, OldFindsKey, Get(player, FoundKey)); // (they go on the map in each world: OldFinds)
             Set(player, TrialsSinceKey, "1");
         }
+
+        // The gods whose stones were found before 1.2.0, and the worlds where those have gone on the map.
+        const string OldFindsKey = "SSoV_OldFinds";
+        const string OldFindsDoneKey = "SSoV_OldFindsOnMap";
+
+        internal static string OldFinds(Player player) { return Get(player, OldFindsKey); }
+        internal static bool OldFindsWait(Player player) { return Get(player, OldFindsKey).Length > 0 && World() != "@0" && Get(player, OldFindsDoneKey + World()).Length == 0; }
+        internal static void OldFindsDone(Player player) { Set(player, OldFindsDoneKey + World(), "1"); }
 
         static List<string> List(Player player, string key)
         {

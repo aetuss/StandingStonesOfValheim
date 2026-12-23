@@ -255,6 +255,23 @@ namespace StandingStonesOfValheim
             Check("Freyja's last day kept", StoneData.LastDaily(player, "Freyja") == 3, StoneData.LastDaily(player, "Freyja").ToString());
             Check("Hel's mark kept", HelMark.IsMarked(player));
             Check("a stone not found before sleeps", !Trials.IsAwake(player, Stone.Find("Odin")));
+            // (the old version's run opened the map at the first stone of Tyr and of Odin, and nowhere else)
+            foreach (string id in new[] { "Tyr", "Hel", "Thor", "Odin" })
+            {
+                List<ZoneSystem.LocationInstance> places = Commands.Instances(Stone.Find(id));
+                string open = "";
+                int onMap = 0, right = 0;
+                foreach (ZoneSystem.LocationInstance place in places)
+                {
+                    bool explored = (bool)AccessTools.Method(typeof(Minimap), "IsExplored", new[] { typeof(Vector3) }).Invoke(Minimap.instance, new object[] { place.m_position });
+                    bool pinned = (";" + StoneData.SeenHere(player) + ";").Contains(";" + id + ":" + Mathf.RoundToInt(place.m_position.x) + ":" + Mathf.RoundToInt(place.m_position.z) + ";");
+                    if (pinned) onMap++;
+                    if (pinned == (explored && id != "Odin")) right++;
+                    open += (explored ? " open" : " fog") + (pinned ? "+pin" : "");
+                }
+                Check(id + "'s old finds on the map", right == places.Count && (id != "Tyr" || onMap > 0), open);
+            }
+            Check("asked once for this world", !StoneData.OldFindsWait(player));
             yield return Pages();
         }
 
