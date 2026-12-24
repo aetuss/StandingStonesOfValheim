@@ -60,7 +60,13 @@ namespace StandingStonesOfValheim
         internal static void SetActive(Player player, Stone stone)
         {
             Set(player, ActiveKey, stone != null ? stone.Id : "");
+            if (stone != null) SetLetGo(player, false);
         }
+
+        // "1": no stone is chosen because the player let go of it (the altar's bowls stay empty then).
+        const string LetGoKey = "SSoV_LetGo";
+        internal static bool LetGo(Player player) { return Get(player, LetGoKey) == "1"; }
+        internal static void SetLetGo(Player player, bool value) { Set(player, LetGoKey, value ? "1" : ""); }
 
         internal static void SetActive2(Player player, Stone stone)
         {
@@ -142,6 +148,7 @@ namespace StandingStonesOfValheim
             if (ids.Contains(id)) return;
             ids.Add(id);
             Set(player, BoundKey, string.Join(",", ids.ToArray()));
+            SetLetGo(player, false);
         }
 
         // Hel's mark and the daily powers count in a world's time, but the character goes from world to world.
@@ -203,6 +210,24 @@ namespace StandingStonesOfValheim
         internal static void SetSeenHere(Player player, string value)
         {
             Set(player, SeenKey + World(), value);
+        }
+
+        // Where the last stone read in this world pointed: "Frigg:1:2" (its stone, the direction, how far).
+        const string HintKey = "SSoV_Hint";
+
+        internal static string Hint(Player player) { return Get(player, HintKey + World()); }
+        internal static void SetHint(Player player, string value) { Set(player, HintKey + World(), value); }
+
+        // The gods whose stones have told this character the way across the screen: after that, in the corner.
+        const string PointedKey = "SSoV_Pointed";
+        internal static bool HasPointed(Player player, string id) { return List(player, PointedKey).Contains(id); }
+
+        internal static void AddPointed(Player player, string id)
+        {
+            List<string> ids = List(player, PointedKey);
+            if (ids.Contains(id)) return;
+            ids.Add(id);
+            Set(player, PointedKey, string.Join(",", ids.ToArray()));
         }
 
         // Hel's mark lasts until this world time (seconds); 0 or past: no mark (or it's another world's).

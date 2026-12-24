@@ -132,6 +132,26 @@ namespace StandingStonesOfValheim
             return percent.Replace(text, "$1 ");
         }
 
+        // What a bargain stone takes: the last line of its text ("Cost: ..."), broken into short lines for the hover
+        // text; "" for the other kinds.
+        internal string CostText()
+        {
+            if (Kind != StoneKind.Cost) return "";
+            string text = EffectText(false);
+            int at = text.LastIndexOf('\n');
+            if (at < 0) return "";
+            System.Text.StringBuilder lines = new System.Text.StringBuilder();
+            int length = 0;
+            foreach (string word in text.Substring(at + 1).Split(' '))
+            {
+                if (length > 0 && length + 1 + word.Length > 60) { lines.Append('\n'); length = 0; }
+                else if (length > 0) { lines.Append(' '); length++; }
+                lines.Append(word);
+                length += word.Length;
+            }
+            return lines.ToString();
+        }
+
         // For a daily stone: whether its power is ready today, for the tooltip.
         internal string DailyText(Player player)
         {

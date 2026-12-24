@@ -365,6 +365,7 @@ namespace StandingStonesOfValheim
             Safe("numbers", Numbers);
             yield return FoodAndRest();
             yield return SecondSlotStage();
+            yield return LetGoStage();
             yield return PowersStage();
             yield return Pages();
             yield return Death();
@@ -1436,6 +1437,46 @@ namespace StandingStonesOfValheim
             Safe("altar again", () => altar.GetComponent<RuneAltarPiece>().Interact(player, false, false));
             yield return Wait(0.8f);
             yield return Picture("altar_3_two_slots");
+            string said;
+            SecondSlot.Put(player, Stone.Find("Tyr"), 1, out said);
+            SecondSlot.Put(player, Stone.Find("Hel"), 2, out said);
+            Traverse.Create(typeof(AltarPanel)).Method("Refresh", new object[] { player }).GetValue();
+            yield return Wait(1.3f);
+            yield return Picture("altar_4_let_go");
+            for (int left = 2; left > 0; left--)
+            {
+                List<Button> letGo = new List<Button>();
+                foreach (Button button in Panel.GetComponentsInChildren<Button>())
+                {
+                    Text label = button.GetComponentInChildren<Text>();
+                    if (label != null && label.text == Texts.Get("ssov_altar_let_go")) letGo.Add(button);
+                }
+                Check("the altar offers to let go of the chosen stones", letGo.Count == left, letGo.Count.ToString());
+                if (letGo.Count == 0) break;
+                letGo[0].onClick.Invoke();
+                letGo[0].onClick.Invoke(); // (a double click mustn't choose it again)
+                yield return Wait(1.3f);
+                if (left == 2) Check("Hel moves up to the first slot", StoneData.Active(player) != null && StoneData.Active(player).Id == "Hel" && StoneData.Active2(player) == null);
+            }
+            Stone bowl1, bowl2;
+            AltarBowls.Of(player, out bowl1, out bowl2);
+            Check("the bowls are empty then", bowl1 == null && bowl2 == null);
+            Check("let go of at the altar", StoneData.Active(player) == null && StoneData.Active2(player) == null && !StoneEffects.LocalHas("Tyr") && !StoneEffects.LocalHas("Hel"));
+            // a stone chosen but not bound: Bind and Let go side by side
+            string bound;
+            if (!player.m_customData.TryGetValue("SSoV_Bound", out bound)) bound = "";
+            player.m_customData["SSoV_Bound"] = "Hel";
+            SecondSlot.Put(player, Stone.Find("Frigg"), 1, out said);
+            Traverse.Create(typeof(AltarPanel)).Method("Refresh", new object[] { player }).GetValue();
+            yield return Wait(1.3f);
+            yield return Picture("altar_5_unbound_chosen");
+            foreach (Button button in Panel.GetComponentsInChildren<Button>())
+            {
+                Text label = button.GetComponentInChildren<Text>();
+                if (label != null && label.text == Texts.Get("ssov_altar_let_go")) button.onClick.Invoke();
+            }
+            Check("an unbound stone let go of at the altar", StoneData.Active(player) == null && !StoneData.HasBound(player, "Frigg"));
+            player.m_customData["SSoV_Bound"] = bound;
             AltarPanel.Close();
             Check("the window closes", !AltarPanel.IsOpen);
             ZNetScene.instance.Destroy(altar);
@@ -1653,6 +1694,87 @@ namespace StandingStonesOfValheim
             });
             yield return Wait(1f);
             yield return Picture("hud_two_stones");
+        }
+
+        // ---- letting go of a stone, and where the runes point (1.2.1) ----
+
+        static IEnumerator LetGoStage()
+        {
+            Note("LET GO, HINTS");
+            Player player = Player.m_localPlayer;
+            Only("");
+            StoneData.AddFound(player, "Frigg");
+            StoneData.AddAwake(player, "Frigg");
+            // a stone of its own, off (so the map doesn't take it for a real one)
+            GameObject go = new GameObject("SSoV_TestStone");
+            go.SetActive(false);
+            go.transform.position = player.transform.position;
+            StandingStone stone = go.AddComponent<StandingStone>();
+            stone.m_stoneId = "Frigg";
+            StandingStone.HoverChanged();
+            string hover = stone.GetHoverText();
+            Check("a bargain's cost is told before choosing", hover.Contains(Stone.Find("Frigg").CostText()) && Stone.Find("Frigg").CostText().Length > 5, hover.Replace("\n", " / "));
+            foreach (Stone s in Stone.All)
+            {
+                string cost = s.CostText();
+                if (s.Kind == StoneKind.Cost) Note("  " + s.Id + ": " + cost.Replace("\n", " / "));
+                if ((s.Kind == StoneKind.Cost) != (cost.Length > 0)) Check(s.Id + "'s cost", false, cost);
+            }
+            Safe("choosing", () => stone.Interact(player, false, true));
+            Check("Frigg chosen", StoneData.IsActive(player, "Frigg") && StoneEffects.LocalHas("Frigg"));
+            Safe("the same press twice", () => stone.Interact(player, false, true));
+            Check("a second press right away doesn't let go", StoneData.IsActive(player, "Frigg"));
+            StandingStone.HoverChanged();
+            hover = stone.GetHoverText();
+            Check("the stone offers to let go", hover.Contains(Texts.Get("ssov_let_go")), hover.Replace("\n", " / "));
+            yield return Wait(1.8f);
+            Safe("letting go", () => stone.Interact(player, false, true));
+            Check("Frigg let go of", StoneData.Active(player) == null && !StoneEffects.LocalHas("Frigg") && StoneData.HasFound(player, "Frigg") && Trials.IsAwake(player, Stone.Find("Frigg")));
+            yield return Wait(4f);
+            Check("and it stays so", StoneData.Active(player) == null && !StoneEffects.LocalHas("Frigg"));
+            // the second slot's stone stays when the first is let go of
+            string text;
+            StoneData.OpenSlot2(player);
+            SecondSlot.Put(player, Stone.Find("Tyr"), 1, out text);
+            SecondSlot.Put(player, Stone.Find("Frigg"), 2, out text);
+            SecondSlot.LetGo(player, Stone.Find("Tyr"), out text);
+            Check("the other slot's stone moves up", StoneData.Active(player) == Stone.Find("Frigg") && StoneData.Active2(player) == null && StoneEffects.LocalHas("Frigg") && !StoneEffects.LocalHas("Tyr"), text);
+            SecondSlot.LetGo(player, Stone.Find("Frigg"), out text);
+            Check("nothing chosen", StoneData.Active(player) == null && StoneData.Active2(player) == null && !StoneEffects.LocalHas("Frigg"));
+
+            // where the runes point, from every stone in the world, with only that god found
+            int right = 0, all = 0, other = 0;
+            foreach (ZoneSystem.LocationInstance from in Commands.Instances(null))
+            {
+                Stone read = Stone.ByLocation(from.m_location.m_prefabName), which;
+                List<string> found = new List<string> { read.Id };
+                Vector3 target;
+                float distance;
+                all++;
+                if (!Hints.Next(read, from.m_position, found, out target, out distance, out which)) continue;
+                float same = float.MaxValue, near = float.MaxValue;
+                foreach (ZoneSystem.LocationInstance i in Commands.Instances(null))
+                {
+                    Stone s = Stone.ByLocation(i.m_location.m_prefabName);
+                    if (s != read && s.Land == read.Land) same = Mathf.Min(same, Commands.Distance(i, from.m_position));
+                    if (s != read && Hints.Step(s) <= Hints.Step(read) + 1) near = Mathf.Min(near, Commands.Distance(i, from.m_position));
+                }
+                if (which.Land != read.Land) other++;
+                if (which != read && Mathf.Abs(distance - (same < 2000f ? same : near)) < 0.5f && (same >= 2000f || which.Land == read.Land)) right++;
+                else Note("  " + read.Id + " -> " + which.Id + " " + distance.ToString("F0") + " m, same land " + same.ToString("F0") + " m");
+            }
+            Check("the runes point as they should", right == all, right + " of " + all + ", " + other + " to another land");
+            StoneData.SetHint(player, "");
+            string knew = player.m_customData["SSoV_Found"];
+            player.m_customData["SSoV_Found"] = "Frigg"; // (with every god found there's nothing to point at)
+            Hints.Ask(Stone.Find("Frigg"), player.transform.position, true);
+            yield return Wait(1.2f);
+            yield return Picture("hint_first");
+            player.m_customData["SSoV_Found"] = knew;
+            Check("after that in the corner", StoneData.HasPointed(player, "Frigg"));
+            Check("the hint is kept for the compendium", Hints.Last(player).Length > 0, StoneData.Hint(player) + " / " + Hints.Last(player));
+            Check("ssov_info tells the direction", Traverse.Create(typeof(Commands)).Method("InfoLines", new object[] { player.transform.position }).GetValue<List<string>>()[0].Contains(" m away, "));
+            Object.Destroy(go);
         }
 
         // ---- the powers ----

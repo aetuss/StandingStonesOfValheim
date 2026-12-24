@@ -135,7 +135,36 @@ namespace StandingStonesOfValheim
                 else StoneData.SetActive2(player, stone);
             }
             StoneEffects.Apply(player);
+            Changed(stone);
             text = Texts.Get(two && slot == 2 ? "ssov_chosen_slot2" : "ssov_chosen", stone.NameToken);
+            return true;
+        }
+
+        // The same press or click twice mustn't undo itself: choosing and letting go are the same key at a stone, and at
+        // the altar the one button becomes the other.
+        static string changedId = "";
+        static float changedAt;
+
+        static void Changed(Stone stone) { changedId = stone.Id; changedAt = Time.time; }
+        internal static bool JustChanged(Stone stone) { return stone != null && stone.Id == changedId && Time.time - changedAt < 1f; }
+
+        // Lets go of a chosen stone, whichever slot it's in; false if it isn't chosen. The second slot's stone moves
+        // up when the first is let go of: a stone alone gives all it has.
+        internal static bool LetGo(Player player, Stone stone, out string text)
+        {
+            text = "";
+            if (player == null || stone == null || !StoneData.IsActive(player, stone.Id)) return false;
+            if (StoneData.IsActive1(player, stone.Id))
+            {
+                Stone second = Working(player);
+                StoneData.SetActive(player, second);
+                if (second != null) StoneData.SetActive2(player, null);
+                else StoneData.SetLetGo(player, true);
+            }
+            else StoneData.SetActive2(player, null);
+            StoneEffects.Apply(player);
+            Changed(stone);
+            text = Texts.Get("ssov_released", stone.NameToken);
             return true;
         }
     }

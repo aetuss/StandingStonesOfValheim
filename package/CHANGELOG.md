@@ -1,3 +1,11 @@
+## 1.2.1
+
+- You can let go of your chosen stone: Shift+E at the stone again, or "Let go" at the rune altar.
+- The first time you read a stone, the way to the next one shows across the screen. The last one is also in the compendium.
+- When the next stone of the same land is very far, the runes point to a closer one instead.
+- What a bargain stone takes now shows before you choose it.
+- `ssov_info` also tells you the direction of the closest stones.
+
 ## 1.2.0
 
 - Every stone has a carved model of its own, with its god's things around it.

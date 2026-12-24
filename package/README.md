@@ -22,10 +22,10 @@ Twenty carved stones of the Norse gods stand hidden in the wilds. Find one, pass
 
 - **Twenty stones**, one for each god, in the land that fits them, from the Meadows to the Deep North. A world has up to three of each.
 - **Trials** to wake them, one for each god.
-- **A guide of your choice.** Choose an awake stone with Shift+E. Changing to another is free, as often as you like.
+- **A guide of your choice.** Choose an awake stone with Shift+E. Changing to another is free, as often as you like, and Shift+E on your chosen stone lets go of it.
 - **A second slot** later on, so two stones guide you at once.
 - **A rune altar** to choose your stones at home.
-- **Hints and map marks.** After you read a stone, its runes point towards one of a god you haven't found yet, in the same land first. A stone you come near shows on your map and stays there.
+- **Hints and map marks.** After you read a stone, its runes point towards one of a god you haven't found yet, in the same land first unless that one is very far. A stone you come near shows on your map and stays there.
 - **A "Standing stones" page** in the compendium, with your stones, trials and slots.
 
 What you've found, bound and chosen belongs to your character and goes with you to other worlds.
@@ -112,7 +112,7 @@ Bind 10 stones to a rune altar and beat Bonemass, and a second slot opens for yo
 
 - The two stones must be of **different kinds**.
 - The stone in the second slot gives **half** of its benefits. Its cost stays in full.
-- At a stone, Shift+E puts it in place of your chosen stone of the same kind, or in an empty slot, or else in place of your first stone. At the altar, each bound stone has a button for each slot.
+- At a stone, Shift+E puts it in place of your chosen stone of the same kind, or in an empty slot, or else in place of your first stone. At the altar, each bound stone has a button for each slot, and the button of the slot it's in lets go of it. If you let go of the first stone, the second takes its place.
 
 ## The rune altar
 
@@ -212,7 +212,7 @@ Change settings in the config file or in game with Configuration Manager (F1).
 <details>
 <summary>Console commands</summary>
 
-- `ssov_info`: the stones you've found, bound and chosen; in single player, as the host or as a server admin, also how far the closest ones are.
+- `ssov_info`: the stones you've found, bound and chosen; in single player, as the host or as a server admin, also how far the closest ones are and in which direction.
 - `ssov_goto [stone]` (needs `devcommands`; on a dedicated server, a server admin): teleports you to the closest stone of that god, for example `ssov_goto thor`, or to the closest one you haven't found.
 - `ssov_placestones` (needs `devcommands`; on a dedicated server, a server admin): adds the stones this world is missing now, for example after raising `CopiesPerStone`.
 - `ssov_findall`, `ssov_awakeall`, `ssov_reset` (need `devcommands`, for testing): find every stone, wake every stone you've found, forget everything.
@@ -221,7 +221,7 @@ Change settings in the config file or in game with Configuration Manager (F1).
 
 ## FAQ
 
-**I can't find a stone.** Look on open, fairly flat ground: a ring of small stones with a tall carved one in the middle, glowing faintly at night. Read one and it points you to the next. If you're stuck, `ssov_info` in the console tells you how far the closest ones are (in single player, as the host or as a server admin).
+**I can't find a stone.** Look on open, fairly flat ground: a ring of small stones with a tall carved one in the middle, glowing faintly at night. Read one and it points you to the next. If you're stuck, `ssov_info` in the console tells you how far the closest ones are and in which direction (in single player, as the host or as a server admin).
 
 **Why can't I choose this stone?** It's asleep. Read it: its trial is written at the end.
 

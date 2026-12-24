@@ -44,10 +44,17 @@ namespace StandingStonesOfValheim
             Player player = Player.m_localPlayer;
             if (stone == null || player == null) return "";
             string text = stone.NameToken + "\n[<color=yellow><b>$KEY_Use</b></color>] $ssov_read";
-            if (StoneData.IsActive(player, stone.Id)) text += "\n<color=#9fd49f>$ssov_is_chosen</color>";
+            string choose = "\n[<color=yellow><b>" + (ZInput.IsGamepadActive() ? "$KEY_AltKeys + $KEY_Use" : "$KEY_AltPlace + $KEY_Use") + "</b></color>] ";
+            if (StoneData.IsActive(player, stone.Id)) text += choose + "$ssov_let_go\n<color=#9fd49f>$ssov_is_chosen</color>";
             // A stone not touched yet sleeps too (its trial comes with the first touch).
             else if (!Trials.IsAwake(player, stone)) text +="\n<color=#b0b0b0>$ssov_asleep_hover</color>";
-            else text += "\n[<color=yellow><b>" + (ZInput.IsGamepadActive() ? "$KEY_AltKeys + $KEY_Use" : "$KEY_AltPlace + $KEY_Use") + "</b></color>] $ssov_choose";
+            else
+            {
+                text += choose + "$ssov_choose";
+                // What a bargain stone takes is told before it's chosen, not only when it's read.
+                string cost = stone.CostText();
+                if (cost.Length > 0) text += "\n<color=#e0a080>" + cost + "</color>";
+            }
             return Localization.instance.Localize(text);
         }
 
@@ -58,6 +65,16 @@ namespace StandingStonesOfValheim
             Stone stone = Stone;
             if (player == null || player != Player.m_localPlayer || stone == null) return false;
             HoverChanged();
+            if (alt && SecondSlot.JustChanged(stone)) return true;
+            // Shift+E on the chosen stone lets go of it.
+            if (alt && StoneData.IsActive(player, stone.Id))
+            {
+                string released;
+                if (!SecondSlot.LetGo(player, stone, out released)) return true;
+                player.Message(MessageHud.MessageType.Center, released, 0, null);
+                Effects.Moment("read", player.transform.position);
+                return true;
+            }
             bool first = StoneData.AddFound(player, stone.Id);
             bool chose = alt && Choose(player, stone, transform);
             if (!alt) Read(player, stone);
@@ -68,7 +85,7 @@ namespace StandingStonesOfValheim
                 Trials.Give(player, stone);
             }
             // Each reading (and the first touch) asks the server where the next unfound stone lies.
-            if (first || !alt) Hints.Ask(stone, transform.position);
+            if (first || !alt) Hints.Ask(stone, transform.position, !alt && !StoneData.HasPointed(player, stone.Id));
             return true;
         }
 

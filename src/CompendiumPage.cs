@@ -53,6 +53,9 @@ namespace StandingStonesOfValheim
                 page.Append(Texts.SmallLine).Append(Soft(SecondSlot.StatusText(player))).Append('\n');
             }
 
+            string hint = Hints.Last(player);
+            if (hint.Length > 0) page.Append(Texts.SmallLine).Append(Soft(hint)).Append('\n');
+
             if (asleep.Count > 0)
             {
                 Heading(page, "ssov_page_asleep");

@@ -356,11 +356,17 @@ namespace StandingStonesOfValheim
         static void Clicked(Row row, int slot)
         {
             Player player = Player.m_localPlayer;
-            if (player == null || panel == null || !Trials.IsAwake(player, row.Stone)) return;
+            if (player == null || panel == null || !Trials.IsAwake(player, row.Stone) || SecondSlot.JustChanged(row.Stone)) return;
             padRow = Mathf.Max(0, rows.IndexOf(row));
-            if (StoneData.HasBound(player, row.Stone.Id))
+            string text;
+            // The button of the slot it's in (or, of a stone chosen but not bound, the one beside Bind) lets go of it.
+            bool bound = StoneData.HasBound(player, row.Stone.Id), chosen = StoneData.IsActive(player, row.Stone.Id);
+            if (chosen && (bound ? StoneData.IsActive1(player, row.Stone.Id) == (slot == 1) : slot == 2))
             {
-                string text;
+                if (SecondSlot.LetGo(player, row.Stone, out text)) Tell(text, Color.white);
+            }
+            else if (bound)
+            {
                 bool done = SecondSlot.Put(player, row.Stone, slot, out text);
                 Tell(text, done ? Color.Lerp(row.Stone.Glow, Color.white, 0.55f) : new Color(1f, 0.55f, 0.45f));
                 if (done) Effects.Moment("choose", player.transform.position); // indoors: the calm one, not the god's
@@ -374,7 +380,7 @@ namespace StandingStonesOfValheim
         }
 
         // Each row: a sleeping stone shows its trial; an awake one its offering (and Bind), a bound one where
-        // it's chosen and its buttons (Choose; Slot 1 / Slot 2 once the second slot is open).
+        // it's chosen and its buttons (Choose; Slot 1 / Slot 2 once the second slot is open; Let go where it is).
         static void Refresh(Player player)
         {
             Stone first = StoneData.Active(player);
@@ -386,26 +392,29 @@ namespace StandingStonesOfValheim
                 bool awake = Trials.IsAwake(player, stone);
                 bool bound = StoneData.HasBound(player, stone.Id);
                 bool button1 = false, button2 = false;
-                string label1 = "", info;
+                string label1 = "", label2 = Texts.Get("ssov_altar_slot2"), info, letGo = Texts.Get("ssov_altar_let_go");
                 if (!awake) info = Trials.Line(player, stone, true);
                 else if (!bound)
                 {
                     info = Texts.Get("ssov_altar_offering", OfferingText(stone));
                     button1 = true;
                     label1 = Texts.Get("ssov_altar_bind");
+                    button2 = stone == first || stone == second;
+                    label2 = letGo;
                 }
                 else if (!two)
                 {
                     info = stone == first ? Texts.Get("ssov_altar_chosen") : "";
-                    button1 = stone != first;
-                    label1 = Texts.Get("ssov_altar_choose");
+                    button1 = true;
+                    label1 = stone == first ? letGo : Texts.Get("ssov_altar_choose");
                 }
                 else
                 {
                     info = stone == first ? Texts.Get("ssov_altar_in_slot1") : stone == second ? Texts.Get("ssov_altar_in_slot2") : "";
-                    button1 = stone != first;
-                    button2 = stone != second && !(stone == first && second == null);
-                    label1 = Texts.Get("ssov_altar_slot1");
+                    button1 = true;
+                    button2 = !(stone == first && second == null);
+                    label1 = stone == first ? letGo : Texts.Get("ssov_altar_slot1");
+                    if (stone == second) label2 = letGo;
                 }
                 row.Info.text = info;
                 // A trial's text is long: it gets the row's whole middle when there's no button.
@@ -416,11 +425,11 @@ namespace StandingStonesOfValheim
                 bool slots = two && awake && bound;
                 RectTransform rect1 = row.Button.GetComponent<RectTransform>(), rect2 = row.Button2.GetComponent<RectTransform>();
                 rect1.anchoredPosition = new Vector2(slots ? Width / 2f - 220f : Width / 2f - 80f, rect1.anchoredPosition.y);
-                rect2.anchoredPosition = new Vector2(Width / 2f - 80f, rect2.anchoredPosition.y);
+                rect2.anchoredPosition = new Vector2(slots ? Width / 2f - 80f : Width / 2f - 220f, rect2.anchoredPosition.y);
                 row.Button.SetActive(button1);
                 row.Button2.SetActive(button2);
                 if (row.ButtonLabel != null) row.ButtonLabel.text = label1;
-                if (row.ButtonLabel2 != null) row.ButtonLabel2.text = Texts.Get("ssov_altar_slot2");
+                if (row.ButtonLabel2 != null) row.ButtonLabel2.text = label2;
             }
             if (slotText != null) slotText.text = SecondSlot.StatusText(player);
             if (statusText != null)

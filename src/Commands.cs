@@ -156,7 +156,7 @@ namespace StandingStonesOfValheim
                 List<ZoneSystem.LocationInstance> mine = Instances(stone);
                 if (mine.Count == 0) continue;
                 mine.Sort((a, b) => Distance(a, from).CompareTo(Distance(b, from)));
-                lines.Add(stone.Id + ": " + mine.Count + " in the world, closest " + Distance(mine[0], from).ToString("0", CultureInfo.InvariantCulture) + " m away");
+                lines.Add(stone.Id + ": " + mine.Count + " in the world, closest " + Distance(mine[0], from).ToString("0", CultureInfo.InvariantCulture) + " m away, " + Hints.DirectionName(from, mine[0].m_position));
             }
             lines.Add("Teleport to one: ssov_goto [stone] (needs devcommands)");
             return lines;

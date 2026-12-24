@@ -64,6 +64,7 @@ namespace StandingStonesOfValheim
             second = SecondSlot.Working(player);
             if (second != null && !bound.Contains(second.Id)) second = null;
             if (first != null && !bound.Contains(first.Id)) first = null;
+            if (StoneData.LetGo(player)) return; // (nothing chosen, and the player's own wish)
             for (int i = bound.Count - 1; first == null && i >= 0; i--)
                 if (second == null || second.Id != bound[i]) first = Stone.Find(bound[i]);
         }
